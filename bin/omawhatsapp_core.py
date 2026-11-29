@@ -826,6 +826,8 @@ UI_PREFERENCES: dict[str, tuple[Any, Any]] = {
     "rail_density": (("comfortable", "compact"), "comfortable"),
     # Chat list width in pixels, set by dragging its edge; 0 means automatic.
     "rail_width": (("int", 0, 640), 0),
+    # Auto-lock after inactivity in minutes (0 = only when closed).
+    "app_lock_timeout": ((0, 1, 15, 60), 15),
 }
 
 
@@ -845,6 +847,9 @@ def ui_preference(value: dict[str, Any], name: str) -> Any:
         valid = isinstance(raw, int) and not isinstance(raw, bool) \
             and bounds[0] <= raw <= bounds[1]
         return raw if valid else default
+    if isinstance(allowed, tuple) and allowed and isinstance(allowed[0], int):
+        valid = isinstance(raw, int) and not isinstance(raw, bool) and raw in allowed
+        return raw if valid else default
     return raw if isinstance(raw, str) and raw in allowed else default
 
 
@@ -856,6 +861,8 @@ def valid_ui_preference(name: str, setting: Any) -> bool:
     if bounds is not None:
         return isinstance(setting, int) and not isinstance(setting, bool) \
             and bounds[0] <= setting <= bounds[1]
+    if isinstance(allowed, tuple) and allowed and isinstance(allowed[0], int):
+        return isinstance(setting, int) and not isinstance(setting, bool) and setting in allowed
     return isinstance(setting, str) and setting in allowed
 
 

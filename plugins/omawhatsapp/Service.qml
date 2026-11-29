@@ -48,6 +48,7 @@ Item {
   property bool appLockBusy: false
   property bool appLocked: false
   property string appLockError: ""
+  property int appLockTimeout: 15
   property var about: ({})
   signal appLockVerified(bool ok, string error)
   signal appLockUpdated(bool enabled, string error)
@@ -1819,6 +1820,8 @@ Item {
     root.autoRefreshAvatars = payload.auto_refresh_avatars !== false
     root.railDensity = payload.rail_density === "compact" ? "compact" : "comfortable"
     root.railWidth = Math.max(0, Math.min(640, Number(payload.rail_width || 0)))
+    var timeout = Number(payload.app_lock_timeout)
+    root.appLockTimeout = [0, 1, 15, 60].indexOf(timeout) >= 0 ? timeout : 15
   }
 
   // Replying shows you read the chat, so it clears the unread count the way
@@ -2598,6 +2601,21 @@ Item {
       root.appLockError = ""
       root.appLocked = true
     }
+  }
+
+  function noteAppLockActivity() {
+    if (appLockInactivityTimer.running) appLockInactivityTimer.restart()
+  }
+
+  onAppLockTimeoutChanged: noteAppLockActivity()
+
+  Timer {
+    id: appLockInactivityTimer
+    objectName: "appLockInactivityTimer"
+    interval: Math.max(1000, root.appLockTimeout * 60 * 1000)
+    running: root.appLockEnabled && !root.appLocked && root.appLockTimeout > 0 && !root.appLockBusy
+    repeat: false
+    onTriggered: root.lockApp()
   }
 
   function verifyAppLock(pin) {

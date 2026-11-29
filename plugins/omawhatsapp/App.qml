@@ -663,7 +663,11 @@ Item {
     return service.loadOlderMessages()
   }
   onOpenedChanged: {
-    if (opened) Qt.callLater(maybeLoadOlder)
+    if (opened) {
+      if (!demoMode && service && typeof service.noteAppLockActivity === "function")
+        service.noteAppLockActivity()
+      Qt.callLater(maybeLoadOlder)
+    }
     else if (!demoMode && service && service.appLockEnabled) service.lockApp()
   }
 
@@ -2349,6 +2353,11 @@ Item {
       objectName: "omawhatsappFocusScope"
       anchors.fill: parent
       focus: true
+
+      HoverHandler {
+        onPointChanged: if (!root.demoMode && root.service && typeof root.service.noteAppLockActivity === "function")
+          root.service.noteAppLockActivity()
+      }
 
       Item {
         id: keyboardHome
@@ -6419,7 +6428,7 @@ Item {
         objectName: "appLockSetupOverlay"
         visible: root.appLockSetupOpen
         anchors.fill: parent
-        z: 95
+        z: 500
         color: Qt.rgba(0, 0, 0, 0.55)
         onVisibleChanged: {
           if (visible) {
@@ -6556,76 +6565,18 @@ Item {
         }
       }
 
-      Rectangle {
+      AppLockOverlay {
         id: appLockOverlay
         objectName: "appLockOverlay"
-        visible: !root.demoMode && !!(root.service && root.service.appLocked)
         anchors.fill: parent
-        z: 100
-        color: root.background
-        onVisibleChanged: {
-          if (visible) {
-            unlockPinField.text = ""
-            Qt.callLater(function() { unlockPinField.forceActiveFocus() })
-          }
-        }
-        MouseArea { anchors.fill: parent }
-        Column {
-          anchors.centerIn: parent
-          width: Math.min(parent.width - Style.space(48), Style.space(340))
-          spacing: Style.space(12)
-          Text {
-            textFormat: Text.PlainText
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: "󰌾"
-            color: root.accent
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.iconLarge * 2
-          }
-          Text {
-            textFormat: Text.PlainText
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: "OmaWhatsApp is locked"
-            color: root.foreground
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.title
-            font.weight: Font.DemiBold
-          }
-          TextField {
-            id: unlockPinField
-            width: parent.width
-            placeholderText: "Enter PIN to unlock"
-            echoMode: TextInput.Password
-            font.family: root.fontFamily
-            onAccepted: {
-              if (root.service && !root.service.appLockBusy)
-                root.service.verifyAppLock(unlockPinField.text)
-            }
-          }
-          Text {
-            textFormat: Text.PlainText
-            visible: text !== ""
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            text: root.service ? root.service.appLockError : ""
-            color: root.urgent
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.caption
-          }
-          Button {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: root.service && root.service.appLockBusy ? "Checking…" : "Unlock"
-            enabled: !(root.service && root.service.appLockBusy)
-            foreground: root.foreground
-            accent: root.accent
-            fontFamily: root.fontFamily
-            bordered: true
-            onClicked: {
-              if (root.service) root.service.verifyAppLock(unlockPinField.text)
-            }
-          }
-        }
+        z: 600
+        service: root.service
+        demoMode: root.demoMode
+        background: root.background
+        foreground: root.foreground
+        accent: root.accent
+        urgent: root.urgent
+        fontFamily: root.fontFamily
       }
     }
   }

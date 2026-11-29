@@ -131,6 +131,18 @@ Rectangle {
           : "Off. Require a local PIN before showing chats.",
         button: value("appLockEnabled", false) ? "Change / Remove" : "Set PIN",
         available: !demoMode && !value("appLockBusy", false) },
+      { kind: "choice", key: "app_lock_timeout",
+        title: "Auto-lock after inactivity",
+        subtitle: "Lock automatically when idle, in addition to locking when closed.",
+        current: value("appLockTimeout", 15),
+        prefix: "settingChoice-app_lock_timeout-",
+        available: !demoMode && value("appLockEnabled", false),
+        options: [
+          { value: 1, label: "1 min" },
+          { value: 15, label: "15 min" },
+          { value: 60, label: "1 hour" },
+          { value: 0, label: "On close" }
+        ] },
       { kind: "action", key: "app_lock_now",
         title: "Lock OmaWhatsApp now",
         subtitle: "Lock the window immediately until your PIN is entered.",
@@ -951,9 +963,11 @@ Rectangle {
     id: choiceRow
     Rectangle {
       readonly property var row: parent ? parent.row : ({})
+      readonly property bool rowAvailable: row.available !== false
       width: parent ? parent.width : 0
       height: choiceColumn.implicitHeight + Style.space(24)
       radius: Style.cornerRadius
+      opacity: rowAvailable ? 1 : 0.45
       color: Style.normalFillFor(settings.foreground, settings.accent)
       Column {
         id: choiceColumn
@@ -1004,8 +1018,15 @@ Rectangle {
                 font.family: settings.fontFamily
                 font.pixelSize: Style.font.caption
               }
-              HoverHandler { id: optionHover; cursorShape: Qt.PointingHandCursor }
-              TapHandler { onTapped: settings.runRow(row, modelData.value) }
+              HoverHandler {
+                id: optionHover
+                enabled: choiceColumn.parent.rowAvailable
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+              }
+              TapHandler {
+                enabled: choiceColumn.parent.rowAvailable
+                onTapped: settings.runRow(row, modelData.value)
+              }
             }
           }
         }
