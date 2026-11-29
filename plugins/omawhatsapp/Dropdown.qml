@@ -58,6 +58,15 @@ Panel {
   property var activeSave: null
   property string saveErrorText: ""
   property bool demoNotificationsCleared: false
+
+  onOpenedChanged: {
+    if (opened) {
+      if (!demoMode && service && typeof service.noteAppLockActivity === "function")
+        service.noteAppLockActivity()
+    } else if (!demoMode && service && service.appLockEnabled) {
+      service.lockApp()
+    }
+  }
   property string demoPlaybackId: ""
   property int composerMaxLines: service ? service.composerMaxLines : 6
   property string demoTimeFormat: "auto"
@@ -2543,6 +2552,26 @@ Panel {
             onCanceled: root.cancelSave()
             onConfirmed: root.confirmSave()
           }
+        }
+
+        HoverHandler {
+          onPointChanged: if (!root.demoMode && root.service && typeof root.service.noteAppLockActivity === "function")
+            root.service.noteAppLockActivity()
+        }
+
+        AppLockOverlay {
+          id: dropdownAppLockOverlay
+          objectName: "dropdownAppLockOverlay"
+          anchors.fill: parent
+          z: 100
+          compact: true
+          service: root.service
+          demoMode: root.demoMode
+          background: root.background
+          foreground: root.foreground
+          accent: root.accent
+          urgent: root.urgent
+          fontFamily: root.fontFamily
         }
       }
     }

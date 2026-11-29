@@ -44,7 +44,14 @@ Item {
   property string railDensity: "comfortable"
   property int railWidth: 0
   property bool autoDownloadMedia: true
+  property bool appLockEnabled: false
+  property bool appLockBusy: false
+  property bool appLocked: false
+  property string appLockError: ""
+  property int appLockTimeout: 15
   property var about: ({})
+  signal appLockVerified(bool ok, string error)
+  signal appLockUpdated(bool enabled, string error)
   property bool aboutLoading: false
   // New chat: people this account's mirror knows, and WhatsApp's answer for a
   // typed number. A first message only goes to one of those two.
@@ -1813,6 +1820,8 @@ Item {
     root.autoRefreshAvatars = payload.auto_refresh_avatars !== false
     root.railDensity = payload.rail_density === "compact" ? "compact" : "comfortable"
     root.railWidth = Math.max(0, Math.min(640, Number(payload.rail_width || 0)))
+    var timeout = Number(payload.app_lock_timeout)
+    root.appLockTimeout = [0, 1, 15, 60].indexOf(timeout) >= 0 ? timeout : 15
   }
 
   // Replying shows you read the chat, so it clears the unread count the way
@@ -2133,6 +2142,10 @@ Item {
         root.timeFormat = ["auto", "12h", "24h"].indexOf(payload.time_format) >= 0
           ? payload.time_format : "auto"
         root.applyInterfacePreferences(payload, requestedShortcutsGeneration === root.shortcutsGeneration)
+        var hadLock = root.appLockEnabled
+        root.appLockEnabled = payload.app_lock_enabled === true
+        if (!root.appLockEnabled) root.appLocked = false
+        else if (!hadLock) root.appLocked = true
         root.ready = readiness.accountReady
         if (root.ready) root.errorText = root.helperOutdated ? root.helperOutdatedText : ""
         root.maybeSendAutomaticReceipt()
@@ -2575,8 +2588,113 @@ Item {
         ? payload.time_format : "auto"
       root.shortcutsGeneration += 1
       root.applyInterfacePreferences(payload)
+      if (payload.app_lock_enabled !== undefined)
+        root.appLockEnabled = payload.app_lock_enabled === true
       root.errorText = ""
       root.settingsCompleted()
+      root.refreshStatus()
+    }
+  }
+
+  function lockApp() {
+    if (root.appLockEnabled) {
+      root.appLockError = ""
+      root.appLocked = true
+    }
+  }
+
+  function noteAppLockActivity() {
+    if (appLockInactivityTimer.running) appLockInactivityTimer.restart()
+  }
+
+  onAppLockTimeoutChanged: noteAppLockActivity()
+
+  Timer {
+    id: appLockInactivityTimer
+    objectName: "appLockInactivityTimer"
+    interval: Math.max(1000, root.appLockTimeout * 60 * 1000)
+    running: root.appLockEnabled && !root.appLocked && root.appLockTimeout > 0 && !root.appLockBusy
+    repeat: false
+    onTriggered: root.lockApp()
+  }
+
+  function verifyAppLock(pin) {
+    if (appLockProcess.running) return false
+    root.appLockBusy = true
+    root.appLockError = ""
+    appLockProcess.mode = "verify"
+    appLockProcess.payload = JSON.stringify({ action: "verify", pin: String(pin || "") })
+    appLockProcess.stdinEnabled = true
+    appLockProcess.running = true
+    return true
+  }
+
+  function setAppLock(pin, currentPin) {
+    if (appLockProcess.running) return false
+    root.appLockBusy = true
+    root.appLockError = ""
+    appLockProcess.mode = "set"
+    appLockProcess.payload = JSON.stringify({
+      action: "set",
+      pin: String(pin || ""),
+      current_pin: String(currentPin || "")
+    })
+    appLockProcess.stdinEnabled = true
+    appLockProcess.running = true
+    return true
+  }
+
+  function clearAppLock(currentPin) {
+    if (appLockProcess.running) return false
+    root.appLockBusy = true
+    root.appLockError = ""
+    appLockProcess.mode = "clear"
+    appLockProcess.payload = JSON.stringify({
+      action: "clear",
+      current_pin: String(currentPin || "")
+    })
+    appLockProcess.stdinEnabled = true
+    appLockProcess.running = true
+    return true
+  }
+
+  Process {
+    id: appLockProcess
+    objectName: "appLockProcess"
+    property string mode: ""
+    property string payload: ""
+    command: [root.helper, "app-lock"]
+    stdinEnabled: true
+    stdout: StdioCollector { id: appLockOutput }
+    stderr: StdioCollector { id: appLockStderr }
+    onStarted: { write(payload + "\n"); payload = ""; stdinEnabled = false }
+    onExited: function(exitCode) {
+      root.appLockBusy = false
+      var data = root.parseJson(appLockOutput.text)
+      if (exitCode !== 0 || !data || data.ok !== true) {
+        var msg = (data && data.error)
+          || root.helperErrorText(appLockStderr.text, "App lock request failed.")
+        root.appLockError = msg
+        if (mode === "verify") root.appLockVerified(false, msg)
+        else root.appLockUpdated(root.appLockEnabled, msg)
+        return
+      }
+      if (mode === "verify") {
+        var ok = data.verified === true
+        if (ok) {
+          root.appLocked = false
+          root.appLockError = ""
+          root.appLockVerified(true, "")
+        } else {
+          root.appLockError = "Incorrect PIN."
+          root.appLockVerified(false, "Incorrect PIN.")
+        }
+        return
+      }
+      root.appLockEnabled = data.enabled === true
+      if (!root.appLockEnabled) root.appLocked = false
+      root.appLockError = ""
+      root.appLockUpdated(root.appLockEnabled, "")
       root.refreshStatus()
     }
   }

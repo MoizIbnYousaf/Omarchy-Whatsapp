@@ -124,6 +124,30 @@ Rectangle {
         title: "Show me online while OmaWhatsApp has focus",
         subtitle: "Needed to see who is online, their last seen, and who is typing: WhatsApp only sends them to a device shown online. It also shows the chat when you are typing or recording a voice note. Needs a wacli build that follows presence.",
         checked: value("showOnline", true), busy: busy },
+      { kind: "action", key: "app_lock_configure",
+        title: "App lock PIN",
+        subtitle: value("appLockEnabled", false)
+          ? "Local PIN overlay is enabled when opening OmaWhatsApp."
+          : "Off. Require a local PIN before showing chats.",
+        button: value("appLockEnabled", false) ? "Change / Remove" : "Set PIN",
+        available: !demoMode && !value("appLockBusy", false) },
+      { kind: "choice", key: "app_lock_timeout",
+        title: "Auto-lock after inactivity",
+        subtitle: "Lock automatically when idle, in addition to locking when closed.",
+        current: value("appLockTimeout", 15),
+        prefix: "settingChoice-app_lock_timeout-",
+        available: !demoMode && value("appLockEnabled", false),
+        options: [
+          { value: 1, label: "1 min" },
+          { value: 15, label: "15 min" },
+          { value: 60, label: "1 hour" },
+          { value: 0, label: "On close" }
+        ] },
+      { kind: "action", key: "app_lock_now",
+        title: "Lock OmaWhatsApp now",
+        subtitle: "Lock the window immediately until your PIN is entered.",
+        button: "Lock",
+        available: !demoMode && value("appLockEnabled", false) },
       { kind: "note",
         text: "With sender read receipts off, marking a chat read only syncs your phone and linked devices. Turning them on requests receipts for stored unread incoming messages; it does not guarantee blue ticks." }
     ]
@@ -332,6 +356,9 @@ Rectangle {
     case "remove_plugin": return service.removePlugin()
     case "quit": return settings.app && typeof settings.app.quitApp === "function"
       ? settings.app.quitApp() : service.quitApp()
+    case "app_lock_configure": return settings.app && typeof settings.app.openAppLockSetup === "function"
+      ? settings.app.openAppLockSetup() : false
+    case "app_lock_now": service.lockApp(); return true
     case "link": return service.accountOperations.linkAccount(next)
     default: return service.setPreference(row.key, next)
     }
@@ -936,9 +963,11 @@ Rectangle {
     id: choiceRow
     Rectangle {
       readonly property var row: parent ? parent.row : ({})
+      readonly property bool rowAvailable: row.available !== false
       width: parent ? parent.width : 0
       height: choiceColumn.implicitHeight + Style.space(24)
       radius: Style.cornerRadius
+      opacity: rowAvailable ? 1 : 0.45
       color: Style.normalFillFor(settings.foreground, settings.accent)
       Column {
         id: choiceColumn
@@ -989,8 +1018,15 @@ Rectangle {
                 font.family: settings.fontFamily
                 font.pixelSize: Style.font.caption
               }
-              HoverHandler { id: optionHover; cursorShape: Qt.PointingHandCursor }
-              TapHandler { onTapped: settings.runRow(row, modelData.value) }
+              HoverHandler {
+                id: optionHover
+                enabled: choiceColumn.parent.rowAvailable
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+              }
+              TapHandler {
+                enabled: choiceColumn.parent.rowAvailable
+                onTapped: settings.runRow(row, modelData.value)
+              }
             }
           }
         }
