@@ -662,7 +662,31 @@ Item {
     if (!oldestMessageInView()) return false
     return service.loadOlderMessages()
   }
-  onOpenedChanged: if (opened) Qt.callLater(maybeLoadOlder)
+  onOpenedChanged: {
+    if (opened) Qt.callLater(maybeLoadOlder)
+    else if (!demoMode && service && service.appLockEnabled) service.lockApp()
+  }
+
+  property bool externalConfirmOpen: false
+  property string externalConfirmTarget: ""
+  property bool externalConfirmIsFile: false
+  property bool appLockSetupOpen: false
+  property string appLockSetupError: ""
+
+  function confirmOpenExternal(target, isFile) {
+    var value = String(target || "")
+    if (value === "" || value === "__demo__") return
+    externalConfirmTarget = value
+    externalConfirmIsFile = isFile === true
+    externalConfirmOpen = true
+  }
+
+  function openAppLockSetup() {
+    appLockSetupError = ""
+    if (service) service.appLockError = ""
+    appLockSetupOpen = true
+    return true
+  }
 
   // A sticker from the picker goes at once, as on the phone, answering the
   // message being replied to if there is one.
@@ -2024,7 +2048,7 @@ Item {
       }
     }
     if (index >= 0) mediaViewer.openAt(index)
-    else if (value !== "__demo__") Quickshell.execDetached(["/usr/bin/xdg-open", value])
+    else if (value !== "__demo__") root.confirmOpenExternal(value, true)
   }
 
   function requestTimelinePlayback(messageId) {
@@ -4059,6 +4083,7 @@ Item {
 
             MessageBubble {
               id: renderedMessage
+              confirmOpenUrl: function(url) { root.confirmOpenExternal(url, false) }
               anchors.top: unreadDivider.bottom
               timeFormat: root.timeFormat
               // Picking messages: the bubbles make room for the check circles.
@@ -6239,6 +6264,7 @@ Item {
         onCloseRequested: root.mediaBrowserOpen = false
         onKindRequested: function(kind) { root.openMediaBrowser(kind) }
         onOpenMediaRequested: function(item, gallery) { root.openBrowserMedia(item, gallery) }
+        onOpenUrlRequested: function(url) { root.confirmOpenExternal(url, false) }
         onOpenDocumentRequested: function(item) { root.openMediaExternal(String(item.local_path || "")) }
         onDownloadRequested: function(item) {
           if (!root.demoMode && root.service) root.service.downloadMedia(root.currentChatRef(), item, "app")
@@ -6311,6 +6337,295 @@ Item {
         fontFamily: root.fontFamily
         onOpenExternalRequested: function(path) { root.openMediaExternal(path) }
         onSaveRequested: function(item) { root.saveMediaAs(item) }
+      }
+
+      Rectangle {
+        id: externalConfirmOverlay
+        objectName: "externalConfirmOverlay"
+        visible: root.externalConfirmOpen
+        anchors.fill: parent
+        z: 90
+        color: Qt.rgba(0, 0, 0, 0.55)
+        MouseArea { anchors.fill: parent }
+        Rectangle {
+          anchors.centerIn: parent
+          width: Math.min(parent.width - Style.space(48), Style.space(460))
+          height: externalConfirmColumn.implicitHeight + Style.space(32)
+          radius: Style.cornerRadius * 1.4
+          color: root.background
+          border.width: 1
+          border.color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.16)
+          Column {
+            id: externalConfirmColumn
+            anchors.fill: parent
+            anchors.margins: Style.space(16)
+            spacing: Style.space(12)
+            Text {
+              textFormat: Text.PlainText
+              width: parent.width
+              text: root.externalConfirmIsFile ? "Open external file?" : "Open external link?"
+              color: root.foreground
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.title
+              font.weight: Font.DemiBold
+            }
+            Text {
+              textFormat: Text.PlainText
+              width: parent.width
+              wrapMode: Text.WrapAnywhere
+              maximumLineCount: 4
+              elide: Text.ElideMiddle
+              text: root.externalConfirmTarget
+              color: root.dim
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+            }
+            Row {
+              anchors.right: parent.right
+              spacing: Style.space(10)
+              Button {
+                text: "Cancel"
+                foreground: root.foreground
+                accent: root.accent
+                fontFamily: root.fontFamily
+                bordered: true
+                onClicked: {
+                  root.externalConfirmOpen = false
+                  root.externalConfirmTarget = ""
+                }
+              }
+              Button {
+                text: "Open"
+                foreground: root.foreground
+                accent: root.accent
+                fontFamily: root.fontFamily
+                bordered: true
+                onClicked: {
+                  var target = root.externalConfirmTarget
+                  var isFile = root.externalConfirmIsFile
+                  root.externalConfirmOpen = false
+                  root.externalConfirmTarget = ""
+                  if (isFile) Quickshell.execDetached(["/usr/bin/xdg-open", target])
+                  else Qt.openUrlExternally(target)
+                }
+              }
+            }
+          }
+        }
+      }
+
+      Rectangle {
+        id: appLockSetupOverlay
+        objectName: "appLockSetupOverlay"
+        visible: root.appLockSetupOpen
+        anchors.fill: parent
+        z: 95
+        color: Qt.rgba(0, 0, 0, 0.55)
+        onVisibleChanged: {
+          if (visible) {
+            currentPinField.text = ""
+            newPinField.text = ""
+            confirmPinField.text = ""
+            root.appLockSetupError = ""
+            Qt.callLater(function() {
+              if (root.service && root.service.appLockEnabled) currentPinField.forceActiveFocus()
+              else newPinField.forceActiveFocus()
+            })
+          }
+        }
+        MouseArea { anchors.fill: parent }
+        Rectangle {
+          anchors.centerIn: parent
+          width: Math.min(parent.width - Style.space(48), Style.space(420))
+          height: lockSetupColumn.implicitHeight + Style.space(32)
+          radius: Style.cornerRadius * 1.4
+          color: root.background
+          border.width: 1
+          border.color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.16)
+          Column {
+            id: lockSetupColumn
+            anchors.fill: parent
+            anchors.margins: Style.space(16)
+            spacing: Style.space(10)
+            Text {
+              textFormat: Text.PlainText
+              width: parent.width
+              text: root.service && root.service.appLockEnabled ? "Manage App Lock PIN" : "Set App Lock PIN"
+              color: root.foreground
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.title
+              font.weight: Font.DemiBold
+            }
+            Text {
+              textFormat: Text.PlainText
+              width: parent.width
+              wrapMode: Text.WordWrap
+              text: "Stored locally as a salted PBKDF2-SHA256 hash. Enter 4 to 64 characters."
+              color: root.dim
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+            }
+            TextField {
+              id: currentPinField
+              visible: !!(root.service && root.service.appLockEnabled)
+              width: parent.width
+              placeholderText: "Current PIN"
+              echoMode: TextInput.Password
+              font.family: root.fontFamily
+            }
+            TextField {
+              id: newPinField
+              width: parent.width
+              placeholderText: "New PIN (4-64 characters)"
+              echoMode: TextInput.Password
+              font.family: root.fontFamily
+            }
+            TextField {
+              id: confirmPinField
+              width: parent.width
+              placeholderText: "Confirm new PIN"
+              echoMode: TextInput.Password
+              font.family: root.fontFamily
+            }
+            Text {
+              textFormat: Text.PlainText
+              visible: text !== ""
+              width: parent.width
+              wrapMode: Text.WordWrap
+              text: root.appLockSetupError !== ""
+                ? root.appLockSetupError
+                : (root.service ? root.service.appLockError : "")
+              color: root.urgent
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+            }
+            Row {
+              anchors.right: parent.right
+              spacing: Style.space(8)
+              Button {
+                visible: !!(root.service && root.service.appLockEnabled)
+                text: "Remove PIN"
+                enabled: !(root.service && root.service.appLockBusy)
+                foreground: root.urgent
+                accent: root.urgent
+                fontFamily: root.fontFamily
+                bordered: true
+                onClicked: {
+                  if (root.service) {
+                    root.appLockSetupError = ""
+                    root.service.clearAppLock(currentPinField.text)
+                  }
+                }
+              }
+              Button {
+                text: "Cancel"
+                foreground: root.foreground
+                accent: root.accent
+                fontFamily: root.fontFamily
+                bordered: true
+                onClicked: root.appLockSetupOpen = false
+              }
+              Button {
+                text: "Save"
+                enabled: !(root.service && root.service.appLockBusy)
+                foreground: root.foreground
+                accent: root.accent
+                fontFamily: root.fontFamily
+                bordered: true
+                onClicked: {
+                  if (newPinField.text.length < 4 || newPinField.text.length > 64) {
+                    root.appLockSetupError = "PIN must be 4 to 64 characters."
+                    return
+                  }
+                  if (newPinField.text !== confirmPinField.text) {
+                    root.appLockSetupError = "PINs do not match."
+                    return
+                  }
+                  root.appLockSetupError = ""
+                  if (root.service) root.service.setAppLock(newPinField.text, currentPinField.text)
+                }
+              }
+            }
+          }
+        }
+        Connections {
+          target: root.service
+          function onAppLockUpdated(enabled, error) {
+            if (error === "") root.appLockSetupOpen = false
+          }
+        }
+      }
+
+      Rectangle {
+        id: appLockOverlay
+        objectName: "appLockOverlay"
+        visible: !root.demoMode && !!(root.service && root.service.appLocked)
+        anchors.fill: parent
+        z: 100
+        color: root.background
+        onVisibleChanged: {
+          if (visible) {
+            unlockPinField.text = ""
+            Qt.callLater(function() { unlockPinField.forceActiveFocus() })
+          }
+        }
+        MouseArea { anchors.fill: parent }
+        Column {
+          anchors.centerIn: parent
+          width: Math.min(parent.width - Style.space(48), Style.space(340))
+          spacing: Style.space(12)
+          Text {
+            textFormat: Text.PlainText
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "󰌾"
+            color: root.accent
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.iconLarge * 2
+          }
+          Text {
+            textFormat: Text.PlainText
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "OmaWhatsApp is locked"
+            color: root.foreground
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.title
+            font.weight: Font.DemiBold
+          }
+          TextField {
+            id: unlockPinField
+            width: parent.width
+            placeholderText: "Enter PIN to unlock"
+            echoMode: TextInput.Password
+            font.family: root.fontFamily
+            onAccepted: {
+              if (root.service && !root.service.appLockBusy)
+                root.service.verifyAppLock(unlockPinField.text)
+            }
+          }
+          Text {
+            textFormat: Text.PlainText
+            visible: text !== ""
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            text: root.service ? root.service.appLockError : ""
+            color: root.urgent
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+          }
+          Button {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: root.service && root.service.appLockBusy ? "Checking…" : "Unlock"
+            enabled: !(root.service && root.service.appLockBusy)
+            foreground: root.foreground
+            accent: root.accent
+            fontFamily: root.fontFamily
+            bordered: true
+            onClicked: {
+              if (root.service) root.service.verifyAppLock(unlockPinField.text)
+            }
+          }
+        }
       }
     }
   }

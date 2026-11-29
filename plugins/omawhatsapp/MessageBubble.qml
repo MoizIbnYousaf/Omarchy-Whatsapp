@@ -42,6 +42,7 @@ Item {
   signal editRequested()
   signal deleteRequested(bool forMe)
   signal forwardRequested()
+  property var confirmOpenUrl: null
   // Star or unstar on every linked device; offered where the surface can.
   signal starRequested(bool starred)
   property bool starEnabled: false
@@ -434,6 +435,7 @@ Item {
       }
 
       MediaBubble {
+        confirmOpenUrl: root.confirmOpenUrl
         id: mediaBubble
         objectName: "mediaBubble"
         visible: !!root.message.media_type
@@ -537,7 +539,12 @@ Item {
             }
             HoverHandler { id: linkHover; cursorShape: Qt.PointingHandCursor }
             Ui.PanelToolTip { visible: linkHover.hovered; text: "Open " + modelData.url }
-            TapHandler { onTapped: Qt.openUrlExternally(modelData.url) }
+            TapHandler {
+              onTapped: {
+                if (root.confirmOpenUrl) root.confirmOpenUrl(modelData.url)
+                else Qt.openUrlExternally(modelData.url)
+              }
+            }
           }
         }
       }

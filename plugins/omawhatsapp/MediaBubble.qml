@@ -27,6 +27,7 @@ Item {
   // 1×, 1.5× or 2×; the choice is shared by every voice note.
   property real audioRate: 1
   signal audioRateRequested(real rate)
+  property var confirmOpenUrl: null
   function nextAudioRate(rate) {
     return rate < 1.25 ? 1.5 : (rate < 1.75 ? 2 : 1)
   }
@@ -893,7 +894,12 @@ Item {
         id: locationHover
         cursorShape: locationCard.placed ? Qt.PointingHandCursor : Qt.ArrowCursor
       }
-      TapHandler { onTapped: if (locationCard.placed) Qt.openUrlExternally(locationCard.mapUrl) }
+      TapHandler {
+        onTapped: if (locationCard.placed) {
+          if (root.confirmOpenUrl) root.confirmOpenUrl(locationCard.mapUrl)
+          else Qt.openUrlExternally(locationCard.mapUrl)
+        }
+      }
     }
   }
 }

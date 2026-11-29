@@ -7,6 +7,7 @@ import argparse
 from contextlib import closing, contextmanager
 import fcntl
 import hashlib
+import hmac
 import json
 import mimetypes
 import os
@@ -2045,6 +2046,14 @@ class Backend:
         # choice, as Settings would save it with the whole published map.
         shortcuts = adopt_shortcut_defaults(saved_shortcuts(value.get("shortcuts")),
                                             ui_preference(value, "enter_sends"))
+        raw_lock = value.get("app_lock")
+        app_lock: dict[str, str] = {}
+        if isinstance(raw_lock, dict):
+            salt_hex = raw_lock.get("salt")
+            hash_hex = raw_lock.get("hash")
+            if (isinstance(salt_hex, str) and len(salt_hex) == 32
+                    and isinstance(hash_hex, str) and len(hash_hex) == 64):
+                app_lock = {"salt": salt_hex, "hash": hash_hex}
         return {
             "version": PREFERENCES_VERSION,
             "show_unread_count": value.get("show_unread_count") is not False,
@@ -2071,6 +2080,7 @@ class Backend:
                 "agents": isinstance(value.get("setup"), dict)
                 and value["setup"].get("agents") is True,
             },
+            "app_lock": app_lock,
             "stores": stores,
         }
 
@@ -2223,7 +2233,65 @@ class Backend:
             "shortcuts": value.get("shortcuts", {}),
             **{name: ui_preference(value, name) for name in UI_PREFERENCES},
             "auto_download_media": self.auto_download_media(),
+            "app_lock_enabled": bool(value.get("app_lock")),
         }
+
+    @staticmethod
+    def _hash_pin(pin: str, salt_hex: str) -> str:
+        return hashlib.pbkdf2_hmac(
+            "sha256", pin.encode("utf-8"), bytes.fromhex(salt_hex), 200_000
+        ).hex()
+
+    @classmethod
+    def _verify_pin(cls, pin: Any, app_lock: dict[str, Any]) -> bool:
+        if not isinstance(pin, str) or not isinstance(app_lock, dict):
+            return False
+        salt_hex = app_lock.get("salt")
+        hash_hex = app_lock.get("hash")
+        if not isinstance(salt_hex, str) or not isinstance(hash_hex, str):
+            return False
+        try:
+            computed = cls._hash_pin(pin, salt_hex)
+        except ValueError:
+            return False
+        return hmac.compare_digest(computed, hash_hex)
+
+    def app_lock(self, action: Any, pin: Any = None, current_pin: Any = None) -> dict[str, Any]:
+        """Manage or verify the optional local UI app-lock PIN."""
+        action_name = str(action or "").strip()
+        prefs = self._preferences()
+        existing = prefs.get("app_lock") or {}
+        enabled = bool(existing)
+        if action_name == "status":
+            return {"ok": True, "kind": "app-lock", "enabled": enabled}
+        if action_name == "verify":
+            if not enabled:
+                raise OmaWhatsAppError("App lock is not enabled.")
+            if not isinstance(pin, str) or not (4 <= len(pin) <= 64):
+                return {"ok": True, "kind": "app-lock", "enabled": True, "verified": False}
+            return {
+                "ok": True,
+                "kind": "app-lock",
+                "enabled": True,
+                "verified": self._verify_pin(pin, existing),
+            }
+        if action_name == "set":
+            if not isinstance(pin, str) or not (4 <= len(pin) <= 64):
+                raise OmaWhatsAppError("Choose a PIN or passphrase between 4 and 64 characters.")
+            if enabled and not self._verify_pin(current_pin, existing):
+                raise OmaWhatsAppError("Current PIN is incorrect.")
+            salt_hex = secrets.token_hex(16)
+            digest = self._hash_pin(pin, salt_hex)
+            self._update_preferences(
+                lambda state: state.__setitem__("app_lock", {"salt": salt_hex, "hash": digest})
+            )
+            return {"ok": True, "kind": "app-lock", "enabled": True}
+        if action_name == "clear":
+            if enabled and not self._verify_pin(current_pin, existing):
+                raise OmaWhatsAppError("Current PIN is incorrect.")
+            self._update_preferences(lambda state: state.__setitem__("app_lock", {}))
+            return {"ok": True, "kind": "app-lock", "enabled": False}
+        raise OmaWhatsAppError("Unsupported app-lock action.")
 
     def _sent_hint_key(self, jid: str, message_id: str) -> str:
         # WhatsApp message IDs can collide across chats, and a chat can be
@@ -3853,6 +3921,7 @@ class Backend:
             "shortcuts": preferences.get("shortcuts", {}),
             **{name: ui_preference(preferences, name) for name in UI_PREFERENCES},
             "auto_download_media": self.auto_download_media(),
+            "app_lock_enabled": bool(preferences.get("app_lock")),
             "fts_enabled": current["fts_enabled"],
             "error": current["error"],
         }
@@ -8107,6 +8176,7 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("update-check")
     commands.add_parser("self-update")
     commands.add_parser("settings")
+    commands.add_parser("app-lock")
     commands.add_parser("avatars")
     commands.add_parser("capabilities")
     transport = commands.add_parser("wacli")
@@ -8389,6 +8459,12 @@ def main() -> int:
         if args.command == "settings":
             update = payload.get("settings") if "settings" in payload else None
             return emit(backend.settings(update))
+        if args.command == "app-lock":
+            return emit(backend.app_lock(
+                payload.get("action"),
+                payload.get("pin"),
+                payload.get("current_pin"),
+            ))
         if args.command == "avatars":
             return emit(backend.refresh_avatars(
                 payload.get("authorization"), payload.get("limit")

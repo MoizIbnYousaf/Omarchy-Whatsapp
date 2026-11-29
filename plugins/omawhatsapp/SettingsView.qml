@@ -124,6 +124,18 @@ Rectangle {
         title: "Show me online while OmaWhatsApp has focus",
         subtitle: "Needed to see who is online, their last seen, and who is typing: WhatsApp only sends them to a device shown online. It also shows the chat when you are typing or recording a voice note. Needs a wacli build that follows presence.",
         checked: value("showOnline", true), busy: busy },
+      { kind: "action", key: "app_lock_configure",
+        title: "App lock PIN",
+        subtitle: value("appLockEnabled", false)
+          ? "Local PIN overlay is enabled when opening OmaWhatsApp."
+          : "Off. Require a local PIN before showing chats.",
+        button: value("appLockEnabled", false) ? "Change / Remove" : "Set PIN",
+        available: !demoMode && !value("appLockBusy", false) },
+      { kind: "action", key: "app_lock_now",
+        title: "Lock OmaWhatsApp now",
+        subtitle: "Lock the window immediately until your PIN is entered.",
+        button: "Lock",
+        available: !demoMode && value("appLockEnabled", false) },
       { kind: "note",
         text: "With sender read receipts off, marking a chat read only syncs your phone and linked devices. Turning them on requests receipts for stored unread incoming messages; it does not guarantee blue ticks." }
     ]
@@ -332,6 +344,9 @@ Rectangle {
     case "remove_plugin": return service.removePlugin()
     case "quit": return settings.app && typeof settings.app.quitApp === "function"
       ? settings.app.quitApp() : service.quitApp()
+    case "app_lock_configure": return settings.app && typeof settings.app.openAppLockSetup === "function"
+      ? settings.app.openAppLockSetup() : false
+    case "app_lock_now": service.lockApp(); return true
     case "link": return service.accountOperations.linkAccount(next)
     default: return service.setPreference(row.key, next)
     }
