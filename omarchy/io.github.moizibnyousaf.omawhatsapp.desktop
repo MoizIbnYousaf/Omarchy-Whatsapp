@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=OmaWhatsApp
+Comment=Open the native WhatsApp client for Omarchy
+Exec=omarchy-shell io.github.moizibnyousaf.omawhatsapp openApp {}
+TryExec=omarchy-shell
+Icon=whatsapp
+Terminal=false
+Categories=Network;InstantMessaging;
+Keywords=WhatsApp;Chat;Messaging;
+StartupNotify=false

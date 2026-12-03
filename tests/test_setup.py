@@ -27,7 +27,7 @@ REPOSITORY = Path(__file__).resolve().parents[1]
 
 class SetupTests(unittest.TestCase):
     """The first run sets up what `omarchy plugin add` cannot: sync units,
-    command links and the agent skill, all pointing into the checkout."""
+    command links, an Apps launcher and the agent skill."""
 
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
@@ -47,6 +47,12 @@ class SetupTests(unittest.TestCase):
             "---\nname: omawhatsapp\n---\n", encoding="utf-8")
         shutil.copytree(REPOSITORY / "systemd", self.checkout / "systemd")
         (self.checkout / "manifest.json").write_text('{"version": "9.9.9"}', encoding="utf-8")
+        self.applications = self.root / "data home" / "applications"
+        entry_name = "io.github.moizibnyousaf.omawhatsapp.desktop"
+        self.desktop_entry = self.applications / entry_name
+        self.desktop_entry_source = self.checkout / "omarchy" / entry_name
+        self.desktop_entry_source.parent.mkdir()
+        shutil.copyfile(REPOSITORY / "omarchy" / entry_name, self.desktop_entry_source)
         self.home_bin = self.root / "home" / ".local" / "bin"
         self.skill_link = self.root / "home" / ".agents" / "skills" / "omawhatsapp"
         self.units = self.root / "home" / ".config" / "systemd" / "user"
@@ -62,7 +68,7 @@ class SetupTests(unittest.TestCase):
             store_dir=self.root / "store", state_dir=self.root / "state", wacli=self.wacli,
             unit_dir=self.units, plugin_root=self.checkout, local_bin=self.home_bin,
             skill_link=self.skill_link, plugins_dir=self.root / "plugins",
-            shell_config=self.shell,
+            shell_config=self.shell, applications_dir=self.applications,
         )
         self.calls: list[list[str]] = []
         self.active: set[str] = set()
@@ -109,6 +115,7 @@ class SetupTests(unittest.TestCase):
                 operation()
         self.assertFalse(self.home_bin.exists())
         self.assertFalse(self.units.exists())
+        self.assertFalse(self.desktop_entry.exists())
 
     def test_the_first_setup_links_writes_units_and_starts_sync(self) -> None:
         before = self.backend._setup_state()
@@ -144,6 +151,36 @@ class SetupTests(unittest.TestCase):
         self.assertNotIn("daemon-reload", self.verbs())
         self.assertFalse(any(verb.startswith(("restart", "start")) for verb in self.verbs()),
                          "an unchanged setup never restarts a running sync")
+
+    def test_setup_adds_the_apps_launcher_to_an_existing_install(self) -> None:
+        self.backend.setup(False)
+        self.assertEqual(self.desktop_entry.resolve(strict=True), self.desktop_entry_source)
+        self.desktop_entry.unlink()
+        self.active.add("wacli-sync.service")
+        self.calls.clear()
+
+        state = self.backend._setup_state()
+        self.assertTrue(state["consented"])
+        self.assertFalse(state["complete"])
+        result = self.backend.setup()
+
+        self.assertTrue(result["setup"]["complete"])
+        self.assertEqual(self.desktop_entry.resolve(strict=True), self.desktop_entry_source)
+        self.assertNotIn("daemon-reload", self.verbs())
+        self.assertFalse(any(verb.startswith(("restart", "start")) for verb in self.verbs()))
+
+    def test_setup_and_teardown_preserve_a_user_created_apps_launcher(self) -> None:
+        self.backend.setup(False)
+        self.desktop_entry.unlink()
+        custom_entry = "[Desktop Entry]\nType=Application\nName=My launcher\nExec=/bin/true\n"
+        self.desktop_entry.write_text(custom_entry, encoding="utf-8")
+
+        with self.assertRaisesRegex(backend_module.OmaWhatsAppError,
+                                    r"\.desktop \(a file\) belongs to something else"):
+            self.backend.setup()
+        self.backend.teardown("remove")
+
+        self.assertEqual(self.desktop_entry.read_text(encoding="utf-8"), custom_entry)
 
     def test_a_changed_template_is_rewritten_and_restarts_running_sync(self) -> None:
         self.backend.setup(True, False)
@@ -377,6 +414,8 @@ class SetupTests(unittest.TestCase):
             self.backend.teardown("yes")
         self.calls.clear()
         result = self.backend.teardown("remove")
+        self.assertIn(str(self.desktop_entry), result["removed"])
+        self.assertFalse(os.path.lexists(self.desktop_entry))
         self.assertIn("disable --now wacli-sync.service", self.verbs())
         for gone in (self.units / "wacli-sync.service", self.units / "wacli-sync@.service",
                      self.home_bin / "omawhatsapp", self.home_bin / "omawhatsapp-mcp", self.skill_link,
