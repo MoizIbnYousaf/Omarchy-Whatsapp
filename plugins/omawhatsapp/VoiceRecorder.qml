@@ -273,7 +273,7 @@ Item {
     recorder: recorder
   }
 
-  AudioOutput { id: previewOutput }
+  SystemAudioOutput { id: previewOutput }
   SafeMediaPlayer {
     id: player
     audioOutput: previewOutput

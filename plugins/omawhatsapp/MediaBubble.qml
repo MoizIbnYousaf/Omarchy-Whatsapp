@@ -460,7 +460,7 @@ Item {
     Item {
       id: audioCard
       implicitHeight: audioRow.implicitHeight + Style.space(12)
-      AudioOutput { id: audioSink; volume: 0.8 }
+      SystemAudioOutput { id: audioSink; volume: 0.8 }
       // With a shared player this one only reads the length; it never plays.
       SafeMediaPlayer {
         id: audioPlayer

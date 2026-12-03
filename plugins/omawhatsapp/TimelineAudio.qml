@@ -24,7 +24,7 @@ Item {
   // Asks the surface to take the lease for the next audio, then play it.
   signal advanceRequested(string messageId)
 
-  AudioOutput { id: sink; volume: 0.8; muted: root.muted }
+  SystemAudioOutput { id: sink; volume: 0.8; muted: root.muted }
   SafeMediaPlayer {
     id: player
     objectName: "timelineAudioPlayer"

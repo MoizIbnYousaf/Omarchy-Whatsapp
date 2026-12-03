@@ -110,7 +110,7 @@ Item {
     fillMode: VideoOutput.PreserveAspectFit
   }
 
-  AudioOutput {
+  SystemAudioOutput {
     id: audioOutput
     muted: root.gifMode
     volume: root.compact ? 0.8 : 0.85
