@@ -70,7 +70,7 @@ QtObject {
 
   function backTarget() {
     if (context === "composer" || context === "message-search") return "messages"
-    if (context === "messages" || context === "chat-search" || context === "chat-views") return "chats"
+    if (context === "messages" || context === "chat-search" || context === "chat-views" || context === "rail-actions") return "chats"
     return "close"
   }
 }
