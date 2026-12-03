@@ -106,6 +106,60 @@ TestCase {
 
   function last(service) { return service.calls[service.calls.length - 1] }
 
+  function test_navigate_sections_and_activate_a_setting_data() {
+    return [{tag: "wide", narrow: false}, {tag: "narrow", narrow: true}]
+  }
+
+  function test_navigate_sections_and_activate_a_setting(data) {
+    var h = create({ narrow: data.narrow })
+    h.view.visible = false
+    h.view.visible = true
+    var list = findChild(h.view, "settingsSections")
+    verify(list.activeFocus)
+    keyClick(Qt.Key_J)
+    keyClick(Qt.Key_L, Qt.ControlModifier)
+    compare(h.view.current, "notifications")
+    var toggle = findChild(h.view, "setting-notify")
+    verify(toggle.activeFocus)
+    keyClick(Qt.Key_Space)
+    compare(last(h.service).name, "setNotifications")
+    keyClick(Qt.Key_J)
+    h.service.notificationsSound = false
+    verify(findChild(h.view, "setting-notify_reply").activeFocus, "a settings refresh keeps keyboard focus")
+    keyClick(Qt.Key_K, Qt.ControlModifier)
+    verify(toggle.activeFocus)
+    keyClick(Qt.Key_H)
+    verify(list.activeFocus)
+    compare(list.currentIndex, 1)
+    keyClick(Qt.Key_K)
+    keyClick(Qt.Key_Return)
+    compare(h.view.current, "reading")
+    keyClick(Qt.Key_Escape)
+    verify(list.activeFocus)
+  }
+
+  function test_tab_stays_inside_settings_at_the_first_and_last_control() {
+    var h = create()
+    h.view.openSection("about")
+    var close = findChild(h.view, "settingsCloseButton")
+    close.forceActiveFocus()
+    keyClick(Qt.Key_Tab, Qt.ShiftModifier)
+    verify(findChild(h.view, "settingsSections").activeFocus)
+    keyClick(Qt.Key_Tab)
+    verify(close.activeFocus)
+  }
+
+  function test_editors_keep_navigation_letters_and_can_return_to_sections() {
+    var h = create({ narrow: true })
+    h.view.openSection("accounts")
+    var editor = findChild(h.view, "settingsLinkName")
+    editor.forceActiveFocus()
+    for (var key of [Qt.Key_H, Qt.Key_J, Qt.Key_K, Qt.Key_L]) keyClick(key)
+    compare(editor.text, "hjkl")
+    keyClick(Qt.Key_H, Qt.ControlModifier)
+    verify(findChild(h.view, "settingsSections").activeFocus)
+  }
+
   function test_sections_cover_every_area() {
     var h = create()
     compare(h.view.sections.map(function(item) { return item.id }),
@@ -195,6 +249,8 @@ TestCase {
     h.view.openSection("notifications")
     wait(0)
     var rows = findChild(h.view, "settingChoice-dropdown_rows-9")
+    var previous = findChild(h.view, "settingChoice-dropdown_rows-7")
+    tryVerify(function() { return rows.x >= previous.x + previous.width })
     mouseClick(rows, rows.width / 2, rows.height / 2)
     compare(last(h.service).args, ["dropdown_rows", 9])
   }
