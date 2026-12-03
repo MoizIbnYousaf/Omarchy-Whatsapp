@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Window
+import QtQml.Models
 import QtQuick.Controls
 import qs.Commons
 import qs.Commons as Commons
@@ -67,17 +69,112 @@ Rectangle {
     for (var i = 0; i < sections.length; i++) if (sections[i].id === id) return sections[i].label
     return ""
   }
+  function focusSections() {
+    narrowPage = false
+    sectionList.currentIndex = sections.findIndex(entry => entry.id === current)
+    sectionList.forceActiveFocus(Qt.TabFocusReason)
+  }
+
+  function containsItem(parentItem, item) {
+    for (var node = item; node; node = node.parent)
+      if (node === parentItem) return true
+    return false
+  }
+
+  function movePageControl(step, entering) {
+    var focused = settings.Window.window.activeFocusItem
+    var start = containsItem(pageFlick, focused) ? focused : pageFlick
+    var next = start.nextItemInFocusChain(step > 0)
+    if (next !== start && next !== pageFlick && containsItem(pageFlick, next)) {
+      next.forceActiveFocus(Qt.TabFocusReason)
+      var y = next.mapToItem(pageFlick.contentItem, 0, 0).y
+      if (y < pageFlick.contentY) pageFlick.contentY = y
+      else if (y + next.height > pageFlick.contentY + pageFlick.height)
+        pageFlick.contentY = y + next.height - pageFlick.height
+    } else if (!entering) {
+      // Information-only pages and notes below the last control still scroll.
+      pageFlick.contentY = Math.max(0, Math.min(pageFlick.contentHeight - pageFlick.height,
+        pageFlick.contentY + step * Style.space(48)))
+    }
+  }
+
+  function navigate(key) {
+    if (sectionList.activeFocus) {
+      if (key === Qt.Key_J || key === Qt.Key_K) {
+        var delta = key === Qt.Key_J ? 1 : -1
+        sectionList.currentIndex = Math.max(0, Math.min(sections.length - 1, sectionList.currentIndex + delta))
+        sectionList.positionViewAtIndex(sectionList.currentIndex, ListView.Contain)
+      } else if (key === Qt.Key_L) {
+        openSection(sections[sectionList.currentIndex].id)
+      }
+    } else if (key === Qt.Key_H || (key === Qt.Key_J && settingsClose.activeFocus)) focusSections()
+    else if (key === Qt.Key_J || key === Qt.Key_K) movePageControl(key === Qt.Key_J ? 1 : -1)
+  }
+
+  Keys.onPressed: function(event) {
+    var focused = settings.Window.window.activeFocusItem
+    if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)
+        && (event.modifiers === Qt.NoModifier || event.modifiers === Qt.ShiftModifier)) {
+      var forward = event.key === Qt.Key_Tab && event.modifiers === Qt.NoModifier
+      var next = focused.nextItemInFocusChain(forward)
+      if (containsItem(settings, next)) next.forceActiveFocus(Qt.TabFocusReason)
+      else if (forward) settingsClose.forceActiveFocus(Qt.TabFocusReason)
+      else {
+        var last = settingsClose
+        var candidate = last.nextItemInFocusChain(true)
+        while (candidate !== settingsClose && containsItem(settings, candidate)) {
+          last = candidate
+          candidate = last.nextItemInFocusChain(true)
+        }
+        last.forceActiveFocus(Qt.BacktabFocusReason)
+      }
+    } else if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier) {
+      if (containsItem(pageFlick, focused)) focusSections()
+      else closeRequested()
+    } else if (event.modifiers === Qt.NoModifier && sectionList.activeFocus
+               && [Qt.Key_Enter, Qt.Key_Return, Qt.Key_Space].includes(event.key)) {
+      navigate(Qt.Key_L)
+    } else if (event.modifiers === Qt.NoModifier && !(focused instanceof TextInput)) {
+      var keys = [Qt.Key_H, Qt.Key_J, Qt.Key_K, Qt.Key_L]
+      var arrow = [Qt.Key_Left, Qt.Key_Down, Qt.Key_Up, Qt.Key_Right].indexOf(event.key)
+      var key = arrow >= 0 ? keys[arrow] : event.key
+      if (!keys.includes(key)) return
+      navigate(key)
+    } else return
+    event.accepted = true
+  }
+
+  Instantiator {
+    model: [
+      { action: "panePrevious", sequence: "Ctrl+H", key: Qt.Key_H },
+      { action: "paneDown", sequence: "Ctrl+J", key: Qt.Key_J },
+      { action: "paneUp", sequence: "Ctrl+K", key: Qt.Key_K },
+      { action: "paneNext", sequence: "Ctrl+L", key: Qt.Key_L }
+    ]
+    delegate: Shortcut {
+      required property var modelData
+      sequences: settings.app && settings.app.shortcutOverrides
+        && Object.prototype.hasOwnProperty.call(settings.app.shortcutOverrides, modelData.action)
+        ? settings.app.shortcutSequences(modelData.action) : [modelData.sequence]
+      enabled: settings.visible
+      context: Qt.WindowShortcut
+      onActivated: settings.navigate(modelData.key)
+    }
+  }
+
   function openSection(id) {
     current = id
     narrowPage = true
     if (id === "sync" || id === "about") refreshAbout()
     pageFlick.contentY = 0
+    pageFlick.forceActiveFocus(Qt.TabFocusReason)
+    movePageControl(1, true)
   }
   function refreshAbout() {
     if (live && typeof service.refreshAbout === "function") service.refreshAbout()
   }
   onVisibleChanged: if (visible) {
-    narrowPage = false
+    focusSections()
     unlinkConfirming = ""
     removeConfirming = false
     refreshAbout()
@@ -360,7 +457,7 @@ Rectangle {
         fontFamily: settings.fontFamily
         fontSize: Style.font.body
         size: Style.space(30)
-        onClicked: settings.narrowPage = false
+        onClicked: settings.focusSections()
       }
       Text {
         textFormat: Text.PlainText
@@ -372,6 +469,8 @@ Rectangle {
       }
     }
     PanelActionButton {
+      id: settingsClose
+      focusable: true
       objectName: "settingsCloseButton"
       anchors.right: parent.right
       anchors.rightMargin: Style.space(12)
@@ -401,8 +500,16 @@ Rectangle {
     clip: true
     spacing: Style.space(2)
     model: settings.sections
+    keyNavigationEnabled: false
+    activeFocusOnTab: true
     delegate: Rectangle {
       required property var modelData
+      required property int index
+      border.width: sectionList.activeFocus && sectionList.currentIndex === index ? 1 : 0
+      border.color: settings.accent
+      Accessible.role: Accessible.ListItem
+      Accessible.name: modelData.label
+      Accessible.onPressAction: settings.openSection(modelData.id)
       objectName: "settingsSection-" + modelData.id
       width: sectionList.width
       height: Style.space(40)
@@ -480,24 +587,60 @@ Rectangle {
       }
 
       Repeater {
-        model: settings.rowsFor(settings.current)
+        id: rowRepeater
+        readonly property var rows: settings.rowsFor(settings.current)
+        model: rows.length
         delegate: Loader {
-          required property var modelData
-          property var row: modelData
+          required property int index
+          readonly property var row: rowRepeater.rows[index] || ({})
           width: pageColumn.width
-          sourceComponent: modelData.kind === "toggle" ? toggleRow
-            : modelData.kind === "choice" ? choiceRow
-            : modelData.kind === "info" ? infoRow
-            : modelData.kind === "action" ? actionRow
-            : modelData.kind === "link" ? linkRow
-            : modelData.kind === "updates" ? updatesRow
-            : modelData.kind === "shortcuts" ? shortcutsRow
-            : modelData.kind === "signature" ? signatureRow
-            : modelData.kind === "account" ? accountRow
+          sourceComponent: row.kind === "toggle" ? toggleRow
+            : row.kind === "choice" ? choiceRow
+            : row.kind === "info" ? infoRow
+            : row.kind === "action" ? actionRow
+            : row.kind === "link" ? linkRow
+            : row.kind === "updates" ? updatesRow
+            : row.kind === "shortcuts" ? shortcutsRow
+            : row.kind === "signature" ? signatureRow
+            : row.kind === "account" ? accountRow
             : noteRow
         }
       }
     }
+  }
+
+  component KeyboardSwitch: ToggleSwitch {
+    id: control
+    required property string label
+    activeFocusOnTab: enabled && !busy
+    Accessible.role: Accessible.CheckBox
+    Accessible.name: label
+    Accessible.checked: checked
+    Accessible.onPressAction: if (enabled && !busy) toggled()
+    Keys.onReturnPressed: if (!busy) toggled()
+    Keys.onEnterPressed: if (!busy) toggled()
+    Keys.onSpacePressed: if (!busy) toggled()
+    Rectangle {
+      anchors.fill: parent
+      anchors.margins: -2
+      radius: height / 2
+      color: "transparent"
+      border.width: control.activeFocus ? 1 : 0
+      border.color: settings.accent
+    }
+  }
+
+  component KeyboardChoice: Rectangle {
+    required property var option
+    signal chosenByUser()
+    activeFocusOnTab: true
+    Accessible.role: Accessible.RadioButton
+    Accessible.name: option.label
+    Accessible.onPressAction: chosenByUser()
+    Keys.onReturnPressed: chosenByUser()
+    Keys.onEnterPressed: chosenByUser()
+    Keys.onSpacePressed: chosenByUser()
+    TapHandler { onTapped: chosenByUser() }
   }
 
   // --------------------------------------------------------- row kinds
@@ -550,8 +693,9 @@ Rectangle {
           font.pixelSize: Style.font.caption
         }
       }
-      ToggleSwitch {
+      KeyboardSwitch {
         id: toggle
+        label: row.title
         objectName: "setting-" + (row.key || "")
         anchors.right: parent.right
         anchors.rightMargin: Style.space(12)
@@ -617,8 +761,9 @@ Rectangle {
               font.pixelSize: Style.font.caption
             }
           }
-          ToggleSwitch {
+          KeyboardSwitch {
             id: signatureToggle
+            label: signatureCard.row.title || "Signature"
             objectName: "setting-signature"
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
@@ -653,29 +798,31 @@ Rectangle {
           }
           Repeater {
             model: [{ value: "top", label: "At the top" }, { value: "bottom", label: "At the end" }]
-            delegate: Rectangle {
+            delegate: KeyboardChoice {
               required property var modelData
-              readonly property bool chosen: String(signatureCard.current.position || "top") === modelData.value
-              objectName: "signaturePosition-" + modelData.value
+              option: modelData
+              Accessible.checked: chosen
+              readonly property bool chosen: String(signatureCard.current.position || "top") === option.value
+              objectName: "signaturePosition-" + option.value
               width: signaturePositionLabel.implicitWidth + Style.space(22)
               height: Style.space(32)
               radius: Style.cornerRadius
               color: chosen ? Style.selectedFillFor(settings.foreground, settings.accent)
                 : (signaturePositionHover.hovered ? Style.hoverFillFor(settings.foreground, settings.accent) : "transparent")
               border.width: 1
-              border.color: chosen ? Qt.rgba(settings.accent.r, settings.accent.g, settings.accent.b, 0.8)
+              border.color: activeFocus ? settings.accent : chosen ? Qt.rgba(settings.accent.r, settings.accent.g, settings.accent.b, 0.8)
                 : Qt.rgba(settings.foreground.r, settings.foreground.g, settings.foreground.b, 0.14)
               Text {
                 textFormat: Text.PlainText
                 id: signaturePositionLabel
                 anchors.centerIn: parent
-                text: modelData.label
+                text: option.label
                 color: parent.chosen ? settings.foreground : settings.dim
                 font.family: settings.fontFamily
                 font.pixelSize: Style.font.caption
               }
               HoverHandler { id: signaturePositionHover; cursorShape: Qt.PointingHandCursor }
-              TapHandler { onTapped: settings.saveSignature({ position: modelData.value }) }
+              onChosenByUser: settings.saveSignature({ position: option.value })
             }
           }
         }
@@ -771,8 +918,9 @@ Rectangle {
         font.pixelSize: Style.font.caption
       }
     }
-    ToggleSwitch {
+    KeyboardSwitch {
       id: accountSwitchToggle
+      label: accountSwitch.title
       objectName: accountSwitch.key
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
@@ -851,6 +999,7 @@ Rectangle {
             }
           }
           Button {
+            focusable: true
             id: accountAction
             objectName: (accountCard.linked ? "accountUnlink-" : "accountLink-") + accountCard.name
             visible: !accountCard.confirming
@@ -908,6 +1057,7 @@ Rectangle {
           Row {
             spacing: Style.space(8)
             Button {
+              focusable: true
               objectName: "accountUnlinkConfirm-" + accountCard.name
               text: "Unlink " + accountCard.label
               enabled: settings.live && accountCard.row.busy !== true
@@ -918,6 +1068,7 @@ Rectangle {
               onClicked: settings.accountUnlink(accountCard.entry)
             }
             Button {
+              focusable: true
               objectName: "accountUnlinkCancel-" + accountCard.name
               text: "Cancel"
               foreground: settings.foreground
@@ -967,30 +1118,32 @@ Rectangle {
         Row {
           spacing: Style.space(6)
           Repeater {
-            model: row.options || []
-            delegate: Rectangle {
-              required property var modelData
-              readonly property bool chosen: String(row.current) === String(modelData.value)
-              objectName: String(row.prefix || "") + String(modelData.value)
+            model: (row.options || []).length
+            delegate: KeyboardChoice {
+              required property int index
+              option: (row.options || [])[index] || ({})
+              Accessible.checked: chosen
+              readonly property bool chosen: String(row.current) === String(option.value)
+              objectName: String(row.prefix || "") + String(option.value)
               width: Math.max(Style.space(64), optionLabel.implicitWidth + Style.space(24))
               height: Style.space(32)
               radius: Style.cornerRadius
               color: chosen ? Style.selectedFillFor(settings.foreground, settings.accent)
                 : (optionHover.hovered ? Style.hoverFillFor(settings.foreground, settings.accent) : "transparent")
               border.width: 1
-              border.color: chosen ? Qt.rgba(settings.accent.r, settings.accent.g, settings.accent.b, 0.8)
+              border.color: activeFocus ? settings.accent : chosen ? Qt.rgba(settings.accent.r, settings.accent.g, settings.accent.b, 0.8)
                 : Qt.rgba(settings.foreground.r, settings.foreground.g, settings.foreground.b, 0.14)
               Text {
                 textFormat: Text.PlainText
                 id: optionLabel
                 anchors.centerIn: parent
-                text: modelData.label
+                text: option.label
                 color: parent.chosen ? settings.foreground : settings.dim
                 font.family: settings.fontFamily
                 font.pixelSize: Style.font.caption
               }
               HoverHandler { id: optionHover; cursorShape: Qt.PointingHandCursor }
-              TapHandler { onTapped: settings.runRow(row, modelData.value) }
+              onChosenByUser: settings.runRow(row, option.value)
             }
           }
         }
@@ -1095,6 +1248,7 @@ Rectangle {
         }
       }
       Button {
+        focusable: true
         id: actionButton
         objectName: "setting-" + (row.key || "")
         anchors.right: parent.right
@@ -1157,6 +1311,7 @@ Rectangle {
             font.pixelSize: Style.font.bodySmall
           }
           Button {
+            focusable: true
             objectName: "setting-link"
             text: "Link"
             enabled: row.available !== false && accountName.text.trim() !== ""

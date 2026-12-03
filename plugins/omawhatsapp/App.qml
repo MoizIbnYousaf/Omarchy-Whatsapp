@@ -492,7 +492,7 @@ Item {
         root.updateMentionCompletion()
         root.focusComposer()
       }
-      else root.focusComposer()
+      else if (!root.settingsOpen) root.focusComposer()
     })
   }
 
