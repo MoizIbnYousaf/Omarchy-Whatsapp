@@ -74,6 +74,10 @@ In the full app, Alt+1–9 opens the corresponding conversation in the current c
 | --- | --- |
 | Send forwarded messages | `Ctrl+Enter` |
 
+## Settings
+
+Use J/K or the arrows to highlight a section. Enter or L opens it. J/K move through its available controls and H returns to the sections. Ctrl+H/J/K/L work inside Settings, including while typing in a field. Custom directional bindings take precedence when configured. Space or Enter activates a focused switch, choice or button. Escape returns from the page to the sections, then closes Settings.
+
 ## Desktop and standard controls
 
 Super+Shift+W opens/closes the app once configured in Omarchy. This is a desktop-wide Hyprland binding, so it is managed outside the in-app editor. Desktop shortcuts can intercept keys before the app receives them.
