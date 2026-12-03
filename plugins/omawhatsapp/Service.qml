@@ -1682,7 +1682,7 @@ Item {
   property bool anyDatabaseReady: false
   property string defaultAccountName: "primary"
   // What the first run sets up outside the plugin folder (sync units, the
-  // command link, the agent skill), as the helper reports it.
+  // command link, the Apps launcher, the agent skill), as the helper reports it.
   property var setupState: ({})
   readonly property bool setupKnown: setupState.units !== undefined
   readonly property bool setupComplete: setupState.complete === true

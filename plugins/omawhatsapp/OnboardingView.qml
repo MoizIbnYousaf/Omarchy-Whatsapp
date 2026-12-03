@@ -254,7 +254,8 @@ Rectangle {
           Repeater {
             model: [
               "Background sync: a user service keeps your chats current while the app is closed. It runs sandboxed and needs no password.",
-              "The omawhatsapp command, linked in ~/.local/bin."
+              "The omawhatsapp command, linked in ~/.local/bin.",
+              "The OmaWhatsApp entry in Omarchy's Apps menu."
             ]
             delegate: Row {
               required property var modelData

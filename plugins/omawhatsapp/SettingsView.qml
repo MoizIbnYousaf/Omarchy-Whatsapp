@@ -202,7 +202,7 @@ Rectangle {
         { kind: "toggle", key: "start_at_login", title: "Start with the system",
           subtitle: value("startAtLogin", true)
             ? "Messages and popups arrive as soon as you log in."
-            : "At login OmaWhatsApp stays closed until you open it from the bar or with Super+Shift+W.",
+            : "At login OmaWhatsApp stays closed. Open it from the Apps menu, the bar or with Super+Shift+W.",
           checked: value("startAtLogin", true), busy: busy },
         { kind: "action", key: "quit", title: "Quit OmaWhatsApp",
           subtitle: "Stops receiving messages, popups and showing you online until you open it again. Ctrl+Q in the app.",
@@ -216,7 +216,7 @@ Rectangle {
         { kind: "action", key: "remove_setup",
           title: settings.removeConfirming ? "Remove it from this computer?" : "Remove from this computer",
           subtitle: settings.removeConfirming
-            ? "Background sync stops, and the services, the command and the agent skill are removed. Your linked device, chats and settings stay."
+            ? "Background sync stops. Its services, the Apps launcher, the command and any agent tools are removed. Your linked device, chats and settings stay."
             : "Before removing the app: stops background sync and removes what the setup added outside the plugin folder.",
           button: settings.removeConfirming ? "Remove" : "Remove…",
           available: live && !value("setupWriting", false) }
