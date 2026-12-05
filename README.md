@@ -91,7 +91,8 @@ The first time the app opens it walks you through the rest:
 
 1. **Set it up on this computer.** One click adds, in your home folder only,
    the background sync (a sandboxed user service), the `omawhatsapp` command,
-   and, only if you turn it on, the agent skill and the MCP server. No sudo or pkexec is required.
+   an entry in Omarchy's Apps menu, and, only if you turn it on, the agent
+   skill and the MCP server. No sudo or pkexec is required.
 2. **Link your phone.** Show QR code opens the code in a terminal; scan it
    from WhatsApp → Linked devices on the phone.
 
@@ -104,6 +105,10 @@ says so before opening the QR code terminal. A wacli of your own at
 `~/.local/bin/wacli` is used first. Choosing files to attach needs `zenity`,
 which the app offers to install the first time it is missing. Everything else
 comes with Omarchy.
+
+**Open from the Apps menu.** Press `Super+Space` and search for **OmaWhatsApp**.
+If you already set up the app, the entry is added automatically after updating
+the plugin and restarting the shell.
 
 **Add the shortcut.** Copy the `Super+Shift+W` line from
 [`omarchy/bindings.lua.example`](omarchy/bindings.lua.example) into

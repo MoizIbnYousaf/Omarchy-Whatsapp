@@ -196,6 +196,7 @@ restarts, while the helper is already new: the app compares the helper's
 | `~/.config/omarchy/plugins/io.github.moizibnyousaf.omawhatsapp` | the plugin: a git checkout of this repository |
 | `…/bin/omawhatsapp`, `…/bin/omawhatsapp_core.py` | bounded helper (launcher and code), run from the checkout |
 | `~/.local/bin/omawhatsapp` | link to the checkout's helper (units and command line) |
+| `${XDG_DATA_HOME:-~/.local/share}/applications/io.github.moizibnyousaf.omawhatsapp.desktop` | Apps launcher link to the checkout, managed by setup and teardown |
 | `~/.local/bin/omawhatsapp-mcp` | link to the MCP server, when agents are allowed |
 | `~/.agents/skills/omawhatsapp` | link to the agent skill, when agents are allowed |
 | `~/.cache/omawhatsapp/pycache` | the helper's compiled bytecode (disposable) |

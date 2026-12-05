@@ -24,10 +24,11 @@ bar: recent chats with unread counts, search, the messages of a chat, and a
 real composer with attachments, emoji, voice notes and clipboard paste. `O`
 opens the same chat in the full app. Most replies never need more.
 
-**The full app.** `Super+Shift+W` (see [Install](../README.md#install)) opens
-the window: the chat list, the conversation, chat details, the media gallery,
-search and settings. It is a real responsive layout at every size, from a wide
-two-pane window down to a 360 px single pane.
+**The full app.** Press `Super+Space` and search for **OmaWhatsApp** in the
+Omarchy menu, or use `Super+Shift+W` after [adding the shortcut](../README.md#install).
+The window has the chat list, the conversation, chat details, the media
+gallery, search and settings, from a wide two-pane layout down to a 360 px
+single pane.
 
 Both open from the local mirror without waiting for the network, and closing
 them keeps the chat list warm in the resident service.

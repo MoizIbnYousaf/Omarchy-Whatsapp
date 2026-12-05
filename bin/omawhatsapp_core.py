@@ -501,8 +501,10 @@ PLUGINS_DIR = absolute_environment_path(
 PLUGIN_DIR = PLUGINS_DIR / PLUGIN_ID
 SHELL_CONFIG = absolute_environment_path(
     "XDG_CONFIG_HOME", HOME / ".config") / "omarchy" / "shell.json"
+APPLICATIONS_DIR = absolute_environment_path(
+    "XDG_DATA_HOME", HOME / ".local/share") / "applications"
 # What the first run sets up, with the user's consent: the background sync
-# units, the `omawhatsapp` command, and the agent skill with the MCP server.
+# units, the command and Apps launcher, and the agent skill with the MCP server.
 SETUP_UNITS = ("wacli-sync.service", "wacli-sync@.service")
 UNIT_WACLI = "%h/.local/bin/wacli"
 UNIT_MARKERS = ("OmaWhatsApp", "OmaWhatsApp")
@@ -1409,6 +1411,7 @@ class Backend:
         skill_link: Path = SKILL_LINK,
         plugins_dir: Path = PLUGINS_DIR,
         shell_config: Path = SHELL_CONFIG,
+        applications_dir: Path = APPLICATIONS_DIR,
     ) -> None:
         self.unit_dir = unit_dir or USER_UNIT_DIR
         self.plugin_root = plugin_root
@@ -1416,6 +1419,7 @@ class Backend:
         self.skill_link = skill_link
         self.plugins_dir = plugins_dir
         self.shell_config = shell_config
+        self.applications_dir = applications_dir
         self.store_dir = store_dir
         self.state_dir = state_dir
         self.wacli = wacli
@@ -2582,9 +2586,9 @@ class Backend:
     #
     # `omarchy plugin add` only clones the repository, so the first run sets up
     # what lives outside the plugin folder, once the user agrees: the sync
-    # units, a link that puts `omawhatsapp` on the command line, and, when
-    # agents are allowed, the MCP server link and the agent skill. Links point
-    # into the checkout, so `omarchy plugin update` updates them all at once.
+    # units, the command and Apps launcher, and, when agents are allowed,
+    # the MCP server link and the agent skill. Links point into the checkout,
+    # so `omarchy plugin update` updates them all at once.
 
     def _wacli_version(self) -> str:
         """wacli's version, cached until the binary changes (status runs often)."""
@@ -2623,7 +2627,11 @@ class Backend:
         return str(manifest.get("version") or "")[:32] if isinstance(manifest, dict) else ""
 
     def _setup_links(self, agents: bool) -> dict[Path, Path]:
-        links = {self.local_bin / "omawhatsapp": self.plugin_root / "bin" / "omawhatsapp"}
+        desktop_entry = f"{PLUGIN_ID}.desktop"
+        links = {
+            self.local_bin / "omawhatsapp": self.plugin_root / "bin" / "omawhatsapp",
+            self.applications_dir / desktop_entry: self.plugin_root / "omarchy" / desktop_entry,
+        }
         if agents:
             links[self.local_bin / "omawhatsapp-mcp"] = self.plugin_root / "bin" / "omawhatsapp-mcp"
             links[self.skill_link] = self.plugin_root / "skills" / "omawhatsapp"
