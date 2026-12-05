@@ -12,6 +12,10 @@ Rectangle {
   property bool focusable: false
   property bool hasCursor: false
   property bool bordered: false
+  activeFocusOnTab: focusable
+  Keys.onReturnPressed: if (focusable) root.clicked()
+  Keys.onEnterPressed: if (focusable) root.clicked()
+  Keys.onSpacePressed: if (focusable) root.clicked()
   signal clicked()
   signal hovered(bool isHovered)
   implicitWidth: size

@@ -27,6 +27,10 @@ In the full app, Alt+1–9 opens the corresponding conversation in the current c
 | Search chats | `/` |
 | Move down | `J` · `Down` |
 | Move up | `K` · `Up` |
+| Focus previous pane | Unassigned |
+| Focus next pane | Unassigned |
+| Navigate up | Unassigned |
+| Navigate down | Unassigned |
 | Reply to selected message | `R` · `Shift+R` |
 | Write a message | `C` |
 | Open selected chat | `Enter` |
@@ -34,6 +38,8 @@ In the full app, Alt+1–9 opens the corresponding conversation in the current c
 | Step back | `Escape` |
 | Scroll conversation up | `PageUp` |
 | Scroll conversation down | `PageDown` |
+
+Pane focus moves between the chat list and conversation history. Opening a selected chat with Enter also focuses its history. Use H/L or Left/Right on the filter row and the sidebar header. From the first chat, navigate up through the filters and search to reach New chat, Settings and Hide chat list. Up in the search field also reaches the header. Enter or Space activates its focused button. Navigate down from the newest message to reach the composer. Assign keys for the directional actions under Settings → Shortcuts.
 
 ## Writing
 

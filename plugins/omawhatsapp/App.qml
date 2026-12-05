@@ -93,6 +93,9 @@ Item {
     if (root.service && !root.demoMode) root.service.setPreference("rail_width", 0)
   }
   property bool settingsOpen: false
+  onSettingsOpenChanged: if (!settingsOpen && root.opened && !root.closingFromHost
+                              && root.keyboardContext === "rail-actions")
+    root.focusRailAction(1)
   property int composerMaxLines: service ? service.composerMaxLines : 6
   property string demoTimeFormat: "auto"
   readonly property string timeFormat: demoMode ? demoTimeFormat
@@ -763,17 +766,80 @@ Item {
       messageList.positionViewAtIndex(root.cursorIndex, ListView.Contain)
   }
 
-  function focusChats() {
+  function focusChats(preferredIndex) {
     if (root.narrow) {
       root.narrowConversation = false
       root.narrowSearchOpen = false
     } else if (root.sidebarCollapsed) {
       root.sidebarCollapsed = false
     }
-    keyboardNavigation.enterChats(root.visibleChats.length, root.currentChatIndex())
+    var index = preferredIndex === undefined ? root.currentChatIndex() : preferredIndex
+    keyboardNavigation.enterChats(root.visibleChats.length, index)
     keyboardHome.forceActiveFocus()
     if (root.visibleChats.length > 0)
       chatList.positionViewAtIndex(root.chatCursorIndex, ListView.Contain)
+  }
+
+  function focusRailAction(index) {
+    var buttons = [newChatButton, railSettingsButton, hideRailButton]
+    var button = buttons[index]
+    if (button && button.visible) button.forceActiveFocus(Qt.TabFocusReason)
+  }
+
+  function movePaneFocus(direction) {
+    var context = root.keyboardContext
+    if (context === "rail-actions") {
+      var index = newChatButton.activeFocus ? 0 : railSettingsButton.activeFocus ? 1 : 2
+      root.focusRailAction(index + direction)
+      return
+    }
+    if (context === "chat-views") {
+      root.focusChatView(keyboardNavigation.chatViewIndex + direction)
+      return
+    }
+
+    var onChatList = context === "chats" || context === "chat-search"
+    if (direction < 0 && !onChatList) root.focusChats()
+    if (direction > 0 && onChatList) {
+      if (root.visibleChats.length > 0 && root.chatCursorIndex !== root.currentChatIndex())
+        root.openChatCursor("messages")
+      else if (root.selectedChat) root.focusMessages()
+    }
+  }
+
+  function moveVerticalFocus(direction) {
+    var up = direction < 0
+    switch (root.keyboardContext) {
+    case "composer":
+      if (up && root.selectedChat) root.focusMessages()
+      break
+    case "messages":
+      if (!up && root.cursorIndex === 0) root.focusComposer()
+      else root.moveCursor(direction)
+      break
+    case "message-search":
+      if (!up) root.focusMessages()
+      break
+    case "rail-actions":
+      if (!up) root.focusChatSearch()
+      break
+    case "chat-search":
+      if (up) root.focusRailAction(0)
+      else root.focusCurrentChatView()
+      break
+    case "chat-views":
+      if (up) root.focusChatSearch()
+      else root.focusChats(0)
+      break
+    case "chats":
+      if (up && root.chatCursorIndex === 0) root.focusCurrentChatView()
+      else root.moveChatCursor(direction)
+      break
+    }
+  }
+
+  function focusCurrentChatView() {
+    root.focusChatView(root.chatViews.findIndex(function(view) { return view.id === root.chatView }))
   }
 
   function focusChatView(index) {
@@ -1524,10 +1590,10 @@ Item {
     chatList.positionViewAtIndex(index, ListView.Contain)
   }
 
-  function openChatCursor() {
+  function openChatCursor(focusTarget) {
     if (visibleChats.length === 0) return
     chatCursorIndex = keyboardNavigation.openChat(visibleChats.length)
-    selectChat(visibleChats[chatCursorIndex], "composer")
+    selectChat(visibleChats[chatCursorIndex], focusTarget)
   }
 
   // An unsent draft shows in the list, as on the phone; the open chat shows
@@ -2400,6 +2466,27 @@ Item {
         onActivated: root.openQuickSwitcher()
       }
 
+      Instantiator {
+        model: [
+          { action: "panePrevious", step: -1, vertical: false },
+          { action: "paneNext", step: 1, vertical: false },
+          { action: "paneUp", step: -1, vertical: true },
+          { action: "paneDown", step: 1, vertical: true }
+        ]
+        delegate: Shortcut {
+          required property var modelData
+          sequences: root.shortcutSequences(modelData.action)
+          autoRepeat: false
+          context: Qt.WindowShortcut
+          enabled: root.opened && !root.settingsOpen && !root.onboarding && !root.contactDraft
+            && !root.conversationCovered && !mediaViewer.opened
+          onActivated: {
+            if (modelData.vertical) root.moveVerticalFocus(modelData.step)
+            else root.movePaneFocus(modelData.step)
+          }
+        }
+      }
+
       // Qt already ignores window shortcuts while a modal or Esc-closable
       // popup is open. Every dialog and menu here is one (only the passive
       // format bar over a selection is not), so the popup clauses below are
@@ -2648,7 +2735,12 @@ Item {
           event.accepted = true
           return
         }
-        if (root.shortcutMatches("back", event)) {
+        var horizontalRow = root.keyboardContext === "chat-views" || root.keyboardContext === "rail-actions"
+        if (horizontalRow && !root.textEntryActive && event.modifiers === Qt.NoModifier
+            && [Qt.Key_H, Qt.Key_L, Qt.Key_Left, Qt.Key_Right].includes(event.key)) {
+          root.movePaneFocus(event.key === Qt.Key_H || event.key === Qt.Key_Left ? -1 : 1)
+          event.accepted = true
+        } else if (root.shortcutMatches("back", event)) {
           root.goBack()
           event.accepted = true
         } else if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)
@@ -2674,17 +2766,20 @@ Item {
           event.accepted = true
         } else if (!root.textEntryActive
                    && root.shortcutMatches("next", event)) {
-          if (root.keyboardContext === "chats") root.moveChatCursor(1)
+          if (horizontalRow) root.moveVerticalFocus(1)
+          else if (root.keyboardContext === "chats") root.moveChatCursor(1)
           else if (root.keyboardContext === "messages") root.moveCursor(1)
           event.accepted = true
         } else if (!root.textEntryActive
                    && root.shortcutMatches("previous", event)) {
-          if (root.keyboardContext === "chats") root.moveChatCursor(-1)
+          if (horizontalRow || (root.keyboardContext === "chats" && root.chatCursorIndex === 0))
+            root.moveVerticalFocus(-1)
+          else if (root.keyboardContext === "chats") root.moveChatCursor(-1)
           else if (root.keyboardContext === "messages") root.moveCursor(-1)
           event.accepted = true
         } else if (root.keyboardContext === "chats"
                    && root.shortcutMatches("openChat", event)) {
-          root.openChatCursor()
+          root.openChatCursor("messages")
           event.accepted = true
         } else if (!root.textEntryActive
                    && root.keyboardContext === "messages" && root.shortcutMatches("openMedia", event)) {
@@ -2859,7 +2954,14 @@ Item {
               anchors.right: parent.right
               anchors.verticalCenter: parent.verticalCenter
               spacing: Style.space(2)
-              PanelActionButton {
+              component RailAction: PanelActionButton {
+                focusable: true
+                Accessible.role: Accessible.Button
+                Accessible.name: tooltipText
+                onActiveFocusChanged: if (activeFocus) keyboardNavigation.context = "rail-actions"
+              }
+              RailAction {
+                id: newChatButton
                 objectName: "railNewChatButton"
                 iconText: "󱐒"
                 tooltipText: "New chat · " + root.shortcutLabel("newChat")
@@ -2870,7 +2972,8 @@ Item {
                 size: Style.space(28)
                 onClicked: root.openNewChat()
               }
-              PanelActionButton {
+              RailAction {
+                id: railSettingsButton
                 objectName: "railSettingsButton"
                 iconText: "󰢻"
                 tooltipText: "Settings"
@@ -2881,7 +2984,8 @@ Item {
                 size: Style.space(28)
                 onClicked: root.settingsOpen = !root.settingsOpen
               }
-              PanelActionButton {
+              RailAction {
+                id: hideRailButton
                 objectName: "railCollapseButton"
                 visible: !root.narrow
                 iconText: "󰁭"
@@ -2908,6 +3012,10 @@ Item {
             leftPadding: Style.space(30)
             rightPadding: Style.space(30)
             onActiveFocusChanged: if (activeFocus) keyboardNavigation.enterChatSearch()
+            Keys.onUpPressed: event => {
+              if (event.modifiers === Qt.NoModifier) root.focusRailAction(0)
+              else event.accepted = false
+            }
             Keys.onTabPressed: root.cycleRailFocus(false)
             Keys.onBacktabPressed: root.cycleRailFocus(true)
             onTextChanged: root.chatCursorIndex = 0
