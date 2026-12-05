@@ -40,6 +40,13 @@ Item {
   }
   function shortcutLabel(id) { return root.shortcutBindings(id).map(Shortcuts.label).join(" / ") || "Not assigned" }
   function shortcutMatches(id, event) { return Shortcuts.matches(id, event, shortcutOverrides, root.enterSends) }
+  // The actions the window's key handler matches itself, rather than through
+  // a Shortcut element; their bindings outrank its built-in keys.
+  readonly property var homeShortcutActions: ["back", "pageUp", "pageDown", "find", "search", "reply",
+    "compose", "next", "previous", "openChat", "openMedia"]
+  function homeShortcutAssigned(event) {
+    return homeShortcutActions.some(function(id) { return root.shortcutMatches(id, event) })
+  }
 
   // Tell the service when the selected conversation is really on screen.
   Binding {
@@ -93,9 +100,19 @@ Item {
     if (root.service && !root.demoMode) root.service.setPreference("rail_width", 0)
   }
   property bool settingsOpen: false
-  onSettingsOpenChanged: if (!settingsOpen && root.opened && !root.closingFromHost
-                              && root.keyboardContext === "rail-actions")
-    root.focusRailAction(1)
+  // Where keyboard focus was when Settings opened. Every way of closing it
+  // (Escape, its close button, the gear, Back, or another dialog replacing
+  // it) returns there, so focus never stays inside the hidden view.
+  property Item settingsReturnFocus: null
+  property string settingsReturnContext: ""
+  onSettingsOpenChanged: {
+    if (settingsOpen) return
+    var item = settingsReturnFocus
+    var context = settingsReturnContext
+    settingsReturnFocus = null
+    settingsReturnContext = ""
+    if (root.opened && !root.closingFromHost) root.restoreFocusAfterSettings(item, context)
+  }
   property int composerMaxLines: service ? service.composerMaxLines : 6
   property string demoTimeFormat: "auto"
   readonly property string timeFormat: demoMode ? demoTimeFormat
@@ -229,7 +246,8 @@ Item {
   readonly property string composerHint: (root.shortcutBindings("send").length ? Shortcuts.label(root.shortcutBindings("send")[0]) : "No shortcut") + " sends · "
     + (root.shortcutBindings("send").indexOf("Enter") >= 0 ? "Shift+Enter" : "Enter") + " adds a line"
   readonly property bool notifyOn: !!root.service && root.service.notificationsEnabled
-  readonly property bool notifyPreviewOn: !root.service || root.service.notificationsPreview
+  readonly property string notifyContent: root.service && root.service.notificationsContent
+    ? String(root.service.notificationsContent) : "generic"
   readonly property bool notifyAvailable: !root.service || root.service.notifyAvailable
   readonly property color foreground: Commons.Color.foreground
   readonly property color background: Commons.Color.background
@@ -780,6 +798,49 @@ Item {
       chatList.positionViewAtIndex(root.chatCursorIndex, ListView.Contain)
   }
 
+  // The window that holds the app now: embedding moves it out of its own.
+  function focusedItem() {
+    var host = keyboardHome.Window.window
+    return host ? host.activeFocusItem : null
+  }
+
+  function toggleSettings() {
+    if (!settingsOpen) {
+      var focused = root.focusedItem()
+      settingsReturnFocus = focused && !settingsView.containsItem(settingsView, focused) ? focused : null
+      settingsReturnContext = root.keyboardContext
+    }
+    settingsOpen = !settingsOpen
+  }
+
+  // ? or F1: the shortcut list, with focus in it. Escape returns to where
+  // it was asked for.
+  function openShortcutHelp() {
+    if (!opened || onboarding) return false
+    if (!settingsOpen) toggleSettings()
+    settingsView.openSection("shortcuts", true)
+    return true
+  }
+
+  function restoreFocusAfterSettings(item, context) {
+    if (item && item.visible && item.enabled && !settingsView.containsItem(settingsView, item)) {
+      if (item === composer) root.focusComposer()
+      else if (item === chatSearchField) {
+        keyboardNavigation.enterChatSearch()
+        chatSearchField.forceActiveFocus()
+      } else {
+        if (context === "messages" && root.narrow && root.selectedChat) root.narrowConversation = true
+        item.forceActiveFocus(Qt.OtherFocusReason)
+      }
+      return
+    }
+    if (context === "chats" || context === "chat-views" || context === "chat-search") root.focusChats()
+    else if (context === "rail-actions") root.focusRailAction(1)
+    else if (context === "messages" && root.selectedChat) root.focusMessages()
+    else if (root.selectedChat) root.focusComposer()
+    else root.focusChats()
+  }
+
   function focusRailAction(index) {
     var buttons = [newChatButton, railSettingsButton, hideRailButton]
     var button = buttons[index]
@@ -898,7 +959,6 @@ Item {
     }
     if (settingsOpen) {
       settingsOpen = false
-      root.focusComposer()
       return
     }
     if (messageSearchField.activeFocus) {
@@ -2344,8 +2404,9 @@ Item {
       if (kind === "notify-mode")
         root.showToast(!root.notifyOn
           ? "notifications off · bar badge only"
-          : (root.notifyPreviewOn ? "notifications on · shows message preview"
-            : "notifications on · chat names only"))
+          : root.notifyContent === "preview" ? "notifications on · shows sender and preview"
+          : root.notifyContent === "sender" ? "notifications on · shows sender"
+          : "notifications on · nothing private shown")
     }
     function onControlFailed(message) {
       root.showToast(String(message || "setting could not be changed"))
@@ -2479,7 +2540,7 @@ Item {
           autoRepeat: false
           context: Qt.WindowShortcut
           enabled: root.opened && !root.settingsOpen && !root.onboarding && !root.contactDraft
-            && !root.conversationCovered && !mediaViewer.opened
+            && !root.conversationCovered && !mediaViewer.opened && !forwardPicker.opened
           onActivated: {
             if (modelData.vertical) root.moveVerticalFocus(modelData.step)
             else root.movePaneFocus(modelData.step)
@@ -2736,8 +2797,17 @@ Item {
           return
         }
         var horizontalRow = root.keyboardContext === "chat-views" || root.keyboardContext === "rail-actions"
-        if (horizontalRow && !root.textEntryActive && event.modifiers === Qt.NoModifier
-            && [Qt.Key_H, Qt.Key_L, Qt.Key_Left, Qt.Key_Right].includes(event.key)) {
+        var helpKey = (event.key === Qt.Key_F1 && event.modifiers === Qt.NoModifier)
+            || (event.text === "?" && !root.textEntryActive
+                && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+        var paneKey = horizontalRow && !root.textEntryActive && event.modifiers === Qt.NoModifier
+            && [Qt.Key_H, Qt.Key_L, Qt.Key_Left, Qt.Key_Right].includes(event.key)
+        // Keys the user assigned to an action below come first; the built-in
+        // help and row keys apply only where that action does not.
+        var assigned = (helpKey || paneKey) && root.homeShortcutAssigned(event)
+        if (helpKey && !assigned) {
+          event.accepted = root.openShortcutHelp()
+        } else if (paneKey && !assigned) {
           root.movePaneFocus(event.key === Qt.Key_H || event.key === Qt.Key_Left ? -1 : 1)
           event.accepted = true
         } else if (root.shortcutMatches("back", event)) {
@@ -2786,6 +2856,13 @@ Item {
           root.toggleCursorItem()
           event.accepted = true
         }
+        if (assigned && !event.accepted) {
+          if (helpKey) event.accepted = root.openShortcutHelp()
+          else {
+            root.movePaneFocus(event.key === Qt.Key_H || event.key === Qt.Key_Left ? -1 : 1)
+            event.accepted = true
+          }
+        }
       }
 
       // ---------------------------------------------------------- settings
@@ -2832,6 +2909,9 @@ Item {
         Popup {
           id: chatContextMenu
           objectName: "chatContextMenu"
+          // Escape reaches a popup only while it holds focus; closing hands
+          // focus back to where the menu was opened from.
+          focus: true
           width: Style.space(230)
           height: chatContextColumn.implicitHeight + Style.space(10)
           padding: Style.space(5)
@@ -2954,11 +3034,50 @@ Item {
               anchors.right: parent.right
               anchors.verticalCenter: parent.verticalCenter
               spacing: Style.space(2)
+              // Keyboard focus may rest on a rail button; a mouse click must
+              // not move it there. The shell button takes focus on click, so a
+              // pointer-made focus is handed straight back to where it was.
               component RailAction: PanelActionButton {
+                id: railAction
+                property Item focusBeforePointer: null
+                property bool pointerFocus: false
                 focusable: true
                 Accessible.role: Accessible.Button
                 Accessible.name: tooltipText
-                onActiveFocusChanged: if (activeFocus) keyboardNavigation.context = "rail-actions"
+                // Stacked above the button's own MouseArea so it sees the press
+                // first; its passive grab leaves the click to the button.
+                Item {
+                  anchors.fill: parent
+                  PointHandler {
+                    onActiveChanged: {
+                      if (active) {
+                        railAction.pointerFocus = true
+                        railAction.focusBeforePointer = railAction.activeFocus ? null : root.focusedItem()
+                      } else {
+                        // The button's click (and its focus grab) arrives with this
+                        // release, after the handler; clear only once it is handled.
+                        Qt.callLater(function() { railAction.pointerFocus = false })
+                      }
+                    }
+                  }
+                }
+                onActiveFocusChanged: {
+                  if (!activeFocus) return
+                  if (!pointerFocus) {
+                    keyboardNavigation.context = "rail-actions"
+                    return
+                  }
+                  var previous = focusBeforePointer
+                  focusBeforePointer = null
+                  if (previous && previous !== railAction && previous.visible && previous.enabled)
+                    previous.forceActiveFocus(Qt.MouseFocusReason)
+                  else if (root.keyboardContext === "composer" && root.selectedChat) root.focusComposer()
+                  else if (root.keyboardContext === "rail-actions") keyboardNavigation.context = "rail-actions"
+                  else if (root.keyboardContext === "messages" || root.keyboardContext === "chats")
+                    keyboardHome.forceActiveFocus(Qt.MouseFocusReason)
+                  else if (root.selectedChat) root.focusComposer()
+                  else root.focusChats()
+                }
               }
               RailAction {
                 id: newChatButton
@@ -2982,7 +3101,7 @@ Item {
                 fontFamily: root.fontFamily
                 fontSize: Style.font.body
                 size: Style.space(28)
-                onClicked: root.settingsOpen = !root.settingsOpen
+                onClicked: root.toggleSettings()
               }
               RailAction {
                 id: hideRailButton
@@ -3930,6 +4049,8 @@ Item {
 
               Popup {
                 id: chatMenu
+                objectName: "chatMenu"
+                focus: true
                 x: parent.width - width
                 y: parent.height + Style.space(4)
                 width: Style.space(230)
@@ -4793,6 +4914,8 @@ Item {
 
             Popup {
               id: attachmentTray
+              objectName: "attachmentTray"
+              focus: true
               x: 0
               y: -height - Style.space(8)
               width: Style.space(214)
@@ -5025,6 +5148,13 @@ Item {
                 }
                 Keys.onPressed: function(event) {
                   root.noteComposerKey(event)
+                  // The right-click menu leaves focus (and the selection it acts
+                  // on) in the composer, so Escape is closed here.
+                  if (event.key === Qt.Key_Escape && formatMenu.opened) {
+                    formatMenu.close()
+                    event.accepted = true
+                    return
+                  }
                   // Page Up/Down scroll the conversation even while typing.
                   if (Shortcuts.safeWhileTyping(event)
                       && (root.shortcutMatches("pageUp", event) || root.shortcutMatches("pageDown", event))) {

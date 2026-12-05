@@ -154,4 +154,31 @@ TestCase {
     verify(!findChild(service, "setupProcess").running, "no automatic try while it is there")
     verify(service.needsSetup, "the welcome says what to move")
   }
+
+  function test_an_upgrade_adds_the_missing_launcher_without_the_welcome() {
+    var service = createTemporaryObject(serviceComponent, testCase)
+    status(service, setup({ consented: true, units: "ok", complete: false,
+      links: { "/home/u/.local/bin/omawhatsapp": "ok" },
+      launcher: { path: "/home/u/.local/share/applications/x.desktop", state: "missing" } }))
+    verify(!service.needsSetup)
+    verify(!service.needsOnboarding, "an upgraded install is not sent back to the welcome")
+    var process = findChild(service, "setupProcess")
+    verify(process.running, "the launcher is added by itself")
+    compare(JSON.parse(process.payload), { agents: null, replace_original: false })
+    finishSetup(service, { ok: true, kind: "setup", setup: setup({ consented: true, units: "ok",
+      complete: true, launcher: { path: "/home/u/.local/share/applications/x.desktop", state: "ok" } }) })
+    compare(service.launcherState, "ok")
+    verify(!service.needsOnboarding)
+  }
+
+  function test_someone_elses_launcher_never_brings_back_the_welcome() {
+    var service = createTemporaryObject(serviceComponent, testCase)
+    status(service, setup({ consented: true, units: "ok", complete: true, conflicts: [],
+      launcher: { path: "/home/u/.local/share/applications/x.desktop", state: "foreign" } }))
+    compare(service.launcherState, "foreign")
+    compare(service.launcherPath, "/home/u/.local/share/applications/x.desktop")
+    verify(!service.needsSetup)
+    verify(!service.needsOnboarding)
+    verify(!findChild(service, "setupProcess").running, "nothing to set up")
+  }
 }

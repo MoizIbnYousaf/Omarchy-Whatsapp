@@ -59,12 +59,24 @@ running sync only. The sync ends that online state by
 itself about 90 seconds after the app stops renewing it, and removes the file
 when it stops.
 
-Desktop popups use a generic OmaWhatsApp title and new-message notice. Chat
-names, senders, message previews and avatar paths never enter `notify-send`
-arguments or the notification daemon's history. Click targets travel to the
-detached helper through its stdin pipe, never its command line. Notifications
-can be muted from the bar icon. Saved preview preferences from older versions
-are retained for compatibility but do not expose text in desktop popups.
+Desktop popups use a generic OmaWhatsApp title and new-message notice by
+default, after every upgrade too. Settings → Notifications → What popups show
+can raise that, after an explicit confirmation, to the sender (the chat name,
+the account label when several are linked, and a group's author, with a count)
+or to the sender and a preview of the message. Lowering it applies at once,
+including to popups already queued. Chat names, senders, message previews and
+avatar paths never enter process arguments or the environment: opt-in content
+travels to the detached helper through its stdin pipe and from there straight
+to the notification service over the session bus's local socket (a small
+standard-library D-Bus client, never `notify-send`, `gdbus` or `busctl`). Those
+popups are marked transient, which Omarchy's notification service honors by
+keeping them out of its history file; another notification daemon may still
+keep them. Omarchy also drops a transient popup it holds back over a fullscreen
+window, leaving no trace; under do not disturb the helper sends the generic
+notice instead, which the history keeps. If the bus cannot be reached the popup
+falls back to the generic notice. No popup carries a chat photo. Notifications can be muted from the bar
+icon. The legacy `notifications.preview` setting from older versions is kept for
+compatibility and is never read as consent to show content.
 
 An agent connected through `omawhatsapp-mcp` reads what its tools return:
 chat names, message text, contacts, and attachment paths. That content goes
@@ -116,7 +128,8 @@ wacli sends to it and files the chat under the phone JID when it knows the
 mapping.
 
 Desktop notifications are on by default and carry only a generic new-message
-notice and the app icon. The helper reads only the `dnd` flag of
+notice and the app icon unless you choose, and confirm, to show the sender or
+a preview. The helper reads only the `dnd` flag of
 `~/.local/state/omarchy/notifications.json` to keep the notification sound
 quiet under do not disturb; the sound is the freedesktop theme's
 `message-new-instant`, played with `pw-play`.

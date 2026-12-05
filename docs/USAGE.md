@@ -25,7 +25,9 @@ real composer with attachments, emoji, voice notes and clipboard paste. `O`
 opens the same chat in the full app. Most replies never need more.
 
 **The full app.** Press `Super+Space` and search for **OmaWhatsApp** in the
-Omarchy menu, or use `Super+Shift+W` after [adding the shortcut](../README.md#install).
+Omarchy menu (except in installs managed by My Plugins, which have no Apps menu
+entry), or use `Super+Shift+W` after
+[adding the shortcut](../README.md#install).
 The window has the chat list, the conversation, chat details, the media
 gallery, search and settings, from a wide two-pane layout down to a 360 px
 single pane.
@@ -116,6 +118,15 @@ them keeps the chat list warm in the resident service.
   and app icon, one short sound unless Omarchy's do not disturb is on, and a
   click that opens the chat or a small reply view by the bar. Chat names,
   message text and photos stay inside the app.
+- Settings → Notifications → What popups show: Nothing private (the default),
+  Sender (the chat, its account when several are linked, and who wrote in a
+  group, with a count), or Sender and preview (the start of the message, with
+  "📷 Photo" and similar for media). Showing more asks you to confirm first;
+  showing less applies at once. These popups are kept out of Omarchy's
+  notification history, and never carry a photo. Under do not disturb a chat
+  gets the generic notice instead, which the history keeps. Over a fullscreen
+  window Omarchy drops a Sender or preview popup without a trace; the bar
+  badge still counts the chat.
 - Muted and archived chats stay silent, and so does the chat you are reading.
   Unmuting starts from now: nothing that arrived meanwhile pops up later.
 - The bar badge counts unread chats, not messages; its tooltip gives both.
@@ -153,7 +164,7 @@ them keeps the chat list warm in the resident service.
 | Section | What it holds |
 |---|---|
 | Reading | Mark read on open, mark read on reply, show me online (needed to see presence and to show typing) |
-| Notifications | Desktop notifications, reply from the notification, message text, sound, unread badge, dropdown size |
+| Notifications | Desktop notifications, what popups show, reply from the notification, sound, unread badge, status colors, dropdown size |
 | Chats | Signature, Enter sends, chat photos, list density, time format, message box height |
 | Media | Automatic downloads, chat photo refresh |
 | Sync & storage | Background sync, start with the system, Quit, letting AI agents use WhatsApp, removing it from this computer, storage used |

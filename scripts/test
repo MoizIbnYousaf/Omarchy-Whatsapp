@@ -118,7 +118,7 @@ import sys
 for path in sys.argv[1:]:
     with open(path, "rb") as source:
         compile(source.read(), path, "exec", dont_inherit=True)
-' bin/omawhatsapp_assets.py scripts/check-wacli-parity scripts/earlier-copies tests/write_media_fixtures.py
+' bin/omawhatsapp_assets.py bin/omawhatsapp_dbus.py scripts/check-wacli-parity scripts/earlier-copies tests/write_media_fixtures.py
 git diff --check
 
 jq -e '.id == "io.github.moizibnyousaf.omawhatsapp"' manifest.json >/dev/null || {

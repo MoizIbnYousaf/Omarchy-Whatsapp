@@ -1188,6 +1188,263 @@ TestCase {
     dialog.close()
   }
 
+  function insideSettings(item) {
+    for (var node = item; node; node = node.parent)
+      if (node.objectName === "settingsView") return true
+    return false
+  }
+
+  function verifyFocusOutsideSettings(app, message) {
+    var focused = app.focusedItem()
+    verify(focused !== null, message)
+    verify(focused.visible, message + ": focus is on a visible item")
+    verify(!insideSettings(focused), message + ": focus left the hidden settings view")
+  }
+
+  function test_mouse_on_the_gear_then_escape_returns_to_the_composer() {
+    var h = createHarness()
+    var composer = findChild(h.app, "composerInput")
+    var gear = findChild(h.app, "railSettingsButton")
+    h.app.focusComposer()
+    tryVerify(function() { return composer.activeFocus })
+    composer.text = "Synthetic draft"
+    mouseClick(gear)
+    verify(h.app.settingsOpen)
+    verify(!gear.activeFocus, "a click does not park keyboard focus on the gear")
+    keyClick(Qt.Key_Escape)
+    verify(!h.app.settingsOpen)
+    tryVerify(function() { return composer.activeFocus })
+    compare(h.app.keyboardContext, "composer")
+    keyClick(Qt.Key_L)
+    compare(composer.text.length, "Synthetic draft".length + 1, "a typed letter reaches the composer")
+    compare(composer.text.replace("l", ""), "Synthetic draft")
+    compare(h.service.sentTexts.length, 0)
+  }
+
+  function test_mouse_on_new_chat_then_cancel_returns_to_the_prior_focus() {
+    var h = createHarness()
+    var button = findChild(h.app, "railNewChatButton")
+    var dialog = findChild(h.app, "newChatDialog")
+    h.app.focusChats(0)
+    compare(h.app.keyboardContext, "chats")
+    mouseClick(button)
+    tryCompare(dialog, "opened", true)
+    compare(h.app.keyboardContext, "chats", "the click keeps the chat list context")
+    dialog.close()
+    tryCompare(dialog, "opened", false)
+    tryVerify(function() { return !button.activeFocus })
+    keyClick(Qt.Key_J)
+    compare(h.app.keyboardContext, "chats")
+    compare(h.app.chatCursorIndex, 1, "J moves the chat cursor, not the rail")
+  }
+
+  function test_new_chat_while_settings_is_open_returns_to_where_settings_began() {
+    var h = createHarness()
+    var composer = findChild(h.app, "composerInput")
+    var dialog = findChild(h.app, "newChatDialog")
+    h.app.focusComposer()
+    composer.text = "Synthetic kept"
+    mouseClick(findChild(h.app, "railSettingsButton"))
+    verify(h.app.settingsOpen)
+    // Settings covers the rail; a deep link or launcher can still ask for it.
+    h.app.openNewChat()
+    tryCompare(dialog, "opened", true)
+    verify(!h.app.settingsOpen)
+    verify(!findChild(h.app, "railSettingsButton").activeFocus)
+    dialog.close()
+    tryCompare(dialog, "opened", false)
+    tryVerify(function() { return composer.activeFocus })
+    compare(composer.text, "Synthetic kept")
+  }
+
+  function test_keyboard_gear_from_the_rail_keeps_focus_through_new_chat() {
+    var h = createHarness()
+    var gear = findChild(h.app, "railSettingsButton")
+    h.app.focusRailAction(1)
+    verify(gear.activeFocus)
+    keyClick(Qt.Key_Return)
+    verify(h.app.settingsOpen)
+    h.app.openNewChat()
+    var dialog = findChild(h.app, "newChatDialog")
+    tryCompare(dialog, "opened", true)
+    dialog.close()
+    tryCompare(dialog, "opened", false)
+    tryVerify(function() { return gear.activeFocus })
+    compare(h.app.keyboardContext, "rail-actions")
+  }
+
+  function test_every_way_of_closing_settings_returns_focus_data() {
+    return [
+      {tag: "escape-from-composer", from: "composer", close: "escape"},
+      {tag: "close-button-from-composer", from: "composer", close: "button"},
+      {tag: "back-from-composer", from: "composer", close: "back"},
+      {tag: "switcher-from-composer", from: "composer", close: "switcher"},
+      {tag: "programmatic-from-composer", from: "composer", close: "property"},
+      {tag: "escape-from-chats", from: "chats", close: "escape"},
+      {tag: "close-button-from-chats", from: "chats", close: "button"},
+      {tag: "back-from-chats", from: "chats", close: "back"},
+      {tag: "programmatic-from-chats", from: "chats", close: "property"}
+    ]
+  }
+
+  function test_every_way_of_closing_settings_returns_focus(data) {
+    var h = createHarness()
+    var composer = findChild(h.app, "composerInput")
+    if (data.from === "composer") {
+      h.app.focusComposer()
+      composer.text = "Synthetic draft"
+    } else {
+      h.app.focusChats(0)
+    }
+    mouseClick(findChild(h.app, "railSettingsButton"))
+    verify(h.app.settingsOpen)
+    verify(insideSettings(h.app.focusedItem()), "Settings takes keyboard focus")
+    if (data.close === "escape") keyClick(Qt.Key_Escape)
+    else if (data.close === "button") mouseClick(findChild(h.app, "settingsCloseButton"))
+    else if (data.close === "back") h.app.goBack()
+    else if (data.close === "property") h.app.settingsOpen = false
+    else if (data.close === "switcher") {
+      h.app.openQuickSwitcher()
+      var switcher = findChild(h.app, "quickSwitcher")
+      tryCompare(switcher, "opened", true)
+      switcher.close()
+      tryCompare(switcher, "opened", false)
+    }
+    verify(!h.app.settingsOpen)
+    tryVerify(function() { return !insideSettings(h.app.focusedItem()) })
+    verifyFocusOutsideSettings(h.app, data.tag)
+    if (data.from === "composer") {
+      tryVerify(function() { return composer.activeFocus })
+      keyClick(Qt.Key_A)
+      keyClick(Qt.Key_J)
+      verify(composer.text.indexOf("aj") >= 0, "typed letters reach the composer")
+      compare(composer.text.replace("aj", ""), "Synthetic draft")
+    } else {
+      compare(h.app.keyboardContext, "chats")
+      keyClick(Qt.Key_J)
+      compare(h.app.chatCursorIndex, 1)
+      compare(composer.text, "")
+    }
+    compare(h.service.sentTexts.length, 0)
+  }
+
+  function test_question_mark_and_f1_show_the_shortcut_list_data() {
+    return [
+      {tag: "question-from-chats", key: "?", from: "chats"},
+      {tag: "f1-from-chats", key: "F1", from: "chats"},
+      {tag: "f1-from-composer", key: "F1", from: "composer"},
+      {tag: "f1-from-messages", key: "F1", from: "messages"}
+    ]
+  }
+
+  function test_question_mark_and_f1_show_the_shortcut_list(data) {
+    var h = createHarness({messages: [
+      {id: "m1", text: "Synthetic", sender: "Synthetic", timestamp: 1787540150, from_me: false}]})
+    var composer = findChild(h.app, "composerInput")
+    if (data.from === "chats") h.app.focusChats(1)
+    else if (data.from === "messages") h.app.focusMessages()
+    else {
+      h.app.focusComposer()
+      composer.text = "Synthetic draft"
+    }
+    var context = h.app.keyboardContext
+    if (data.key === "?") keyClick("?")
+    else keyClick(Qt.Key_F1)
+    verify(h.app.settingsOpen)
+    compare(findChild(h.app, "settingsView").current, "shortcuts")
+    verify(insideSettings(h.app.focusedItem()))
+    verify(!findChild(h.app, "settingsSections").activeFocus, "focus is in the list, not the sections")
+    keyClick(Qt.Key_Escape)
+    verify(!h.app.settingsOpen, "one Escape returns")
+    compare(h.app.keyboardContext, context)
+    verifyFocusOutsideSettings(h.app, data.tag)
+    if (data.from === "composer") {
+      verify(composer.activeFocus)
+      compare(composer.text, "Synthetic draft")
+    }
+    if (data.from === "chats") compare(h.app.chatCursorIndex, 1)
+  }
+
+  // The built-in ? / F1 and the row keys H/L give way to a binding the user
+  // assigned to an action the window's key handler matches itself.
+  function test_assigned_bindings_outrank_the_help_and_row_keys() {
+    var h = createHarness({shortcuts: {search: ["?"], compose: ["F1"], back: ["L"]}})
+    h.app.focusChats(0)
+    keyClick("?")
+    verify(!h.app.settingsOpen, "? runs the assigned search")
+    compare(h.app.keyboardContext, "chat-search")
+    h.app.focusChats(0)
+    keyClick(Qt.Key_F1)
+    verify(!h.app.settingsOpen, "F1 runs the assigned compose")
+    verify(findChild(h.app, "composerInput").activeFocus)
+    // Where the assigned action does not apply, the help key still works.
+    keyClick(Qt.Key_F1)
+    verify(h.app.settingsOpen, "F1 in the message box still shows the shortcut list")
+    keyClick(Qt.Key_Escape)
+    verify(!h.app.settingsOpen)
+    h.app.focusChatView(1)
+    compare(h.app.keyboardContext, "chat-views")
+    keyClick(Qt.Key_L)
+    compare(h.app.keyboardContext, "chats", "L runs the assigned back on the chat views row")
+    h.app.focusChatView(1)
+    verify(findChild(h.app, "railView-unread").activeFocus)
+    keyClick(Qt.Key_Right)
+    verify(findChild(h.app, "railView-reply").activeFocus, "Right, not assigned, still moves along the row")
+  }
+
+  function test_question_mark_types_in_the_composer() {
+    var h = createHarness()
+    var composer = findChild(h.app, "composerInput")
+    h.app.focusComposer()
+    keyClick("?")
+    verify(!h.app.settingsOpen)
+    compare(composer.text, "?")
+  }
+
+  function test_dialogs_release_focus_on_escape_data() {
+    return [
+      {tag: "new-chat", name: "newChatDialog"},
+      {tag: "quick-switcher", name: "quickSwitcher"},
+      {tag: "group-dialog", name: "groupDialog"},
+      {tag: "forward-picker", name: "forwardPicker"},
+      {tag: "emoji-picker", name: "emojiPicker"},
+      {tag: "format-menu", name: "formatMenu"},
+      {tag: "chat-list-menu", name: "chatContextMenu"},
+      {tag: "chat-header-menu", name: "chatMenu"},
+      {tag: "attachment-tray", name: "attachmentTray"},
+      {tag: "chat-details", name: "chatDetailsPanel"},
+      {tag: "media-browser", name: "mediaBrowser"}
+    ]
+  }
+
+  function test_dialogs_release_focus_on_escape(data) {
+    var h = createHarness({messages: [
+      {id: "m1", text: "Synthetic", sender: "Synthetic", timestamp: 1787540150, from_me: false}]})
+    var composer = findChild(h.app, "composerInput")
+    h.app.focusComposer()
+    tryVerify(function() { return composer.activeFocus })
+    composer.text = "Synthetic draft"
+    var target = findChild(h.app, data.name)
+    verify(target !== null, data.name)
+    var isOpen = function() { return target.opened !== undefined ? target.opened : target.visible }
+    if (data.name === "newChatDialog") h.app.openNewChat()
+    else if (data.name === "quickSwitcher") h.app.openQuickSwitcher()
+    else if (data.name === "groupDialog") target.openFor("create")
+    else if (data.name === "forwardPicker")
+      h.app.startForwardFrom(h.app.currentChatRef(), [{id: "m1", text: "Synthetic"}])
+    else if (data.name === "chatContextMenu") h.app.openChatContextMenu(workChat, 10, 10)
+    else if (data.name === "chatDetailsPanel") h.app.toggleChatDetails()
+    else if (data.name === "mediaBrowser") h.app.openMediaBrowser("media")
+    else target.open()
+    tryVerify(isOpen, 3000, data.tag + " opens")
+    wait(0)
+    keyClick(Qt.Key_Escape)
+    tryVerify(function() { return !isOpen() }, 3000, data.tag + " closes on Escape")
+    tryVerify(function() { return composer.activeFocus }, 3000, data.tag + " returns focus to the composer")
+    compare(composer.text, "Synthetic draft")
+    compare(h.service.sentTexts.length, 0)
+  }
+
   function test_search_keeps_plain_navigation_letters() {
     var h = createHarness()
     h.app.focusChatSearch()

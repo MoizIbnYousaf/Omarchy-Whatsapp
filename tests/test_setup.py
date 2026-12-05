@@ -175,12 +175,66 @@ class SetupTests(unittest.TestCase):
         custom_entry = "[Desktop Entry]\nType=Application\nName=My launcher\nExec=/bin/true\n"
         self.desktop_entry.write_text(custom_entry, encoding="utf-8")
 
-        with self.assertRaisesRegex(backend_module.OmaWhatsAppError,
-                                    r"\.desktop \(a file\) belongs to something else"):
-            self.backend.setup()
+        # Someone else's launcher is no conflict: the setup completes around it.
+        state = self.backend._setup_state()
+        self.assertEqual(state["conflicts"], [])
+        self.assertEqual(state["launcher"]["state"], "foreign")
+        self.assertTrue(state["complete"])
+        result = self.backend.setup()
+        self.assertTrue(result["setup"]["complete"])
+        self.assertEqual(self.desktop_entry.read_text(encoding="utf-8"), custom_entry)
         self.backend.teardown("remove")
 
         self.assertEqual(self.desktop_entry.read_text(encoding="utf-8"), custom_entry)
+
+    def test_an_upgrade_with_a_foreign_launcher_keeps_working_without_onboarding(self) -> None:
+        # An install that predates the launcher, with consent and running sync,
+        # and a hand-written launcher of the same name in the way.
+        self.backend.setup(False)
+        self.desktop_entry.unlink()
+        self.desktop_entry.write_text("[Desktop Entry]\nName=Mine\n", encoding="utf-8")
+        self.active.add("wacli-sync.service")
+        state = self.backend._setup_state()
+        self.assertTrue(state["consented"])
+        self.assertTrue(state["complete"], "a foreign launcher never sends a user back to setup")
+        self.assertEqual(state["conflicts"], [])
+        self.calls.clear()
+        self.backend.setup()
+        self.assertFalse(any(verb.startswith(("restart", "start")) for verb in self.verbs()))
+        self.assertEqual(self.desktop_entry.read_text(encoding="utf-8"), "[Desktop Entry]\nName=Mine\n")
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes into read-only folders")
+    def test_an_apps_folder_that_cannot_take_the_launcher_never_blocks_setup(self) -> None:
+        # A read-only folder (a dotfile manager's link) or a dangling link.
+        for make in ("read-only", "dangling"):
+            with self.subTest(make):
+                if make == "read-only":
+                    self.applications.mkdir(parents=True)
+                    self.applications.chmod(0o500)
+                    self.addCleanup(lambda: self.applications.is_dir()
+                                    and self.applications.chmod(0o700))
+                else:
+                    self.applications.symlink_to(self.root / "nowhere")
+                result = self.backend.setup(False, False)
+                state = result["setup"]
+                self.assertTrue(state["consented"])
+                self.assertEqual(state["units"], "ok")
+                self.assertEqual(state["launcher"]["state"], "unavailable")
+                self.assertTrue(state["complete"], "auto-setup must not retry every session")
+                self.assertFalse(os.path.lexists(self.desktop_entry))
+                self.backend.teardown("remove")
+                if make == "read-only":
+                    self.applications.chmod(0o700)
+                    self.applications.rmdir()
+                else:
+                    self.applications.unlink()
+
+    def test_a_missing_launcher_reports_missing_until_setup_adds_it(self) -> None:
+        self.backend.setup(False)
+        self.desktop_entry.unlink()
+        self.assertEqual(self.backend._setup_state()["launcher"]["state"], "missing")
+        self.backend.setup()
+        self.assertEqual(self.backend._setup_state()["launcher"]["state"], "ok")
 
     def test_a_changed_template_is_rewritten_and_restarts_running_sync(self) -> None:
         self.backend.setup(True, False)

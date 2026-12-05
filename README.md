@@ -33,8 +33,9 @@ review before sending, forwarding to several chats at once with a note, and
 deleting many messages together.
 
 **Feels like the phone.** The chat on screen is read, replying marks it read,
-and the contact sees you typing. Desktop notifications hide private content,
-open the chat on click and can be answered from the bar. Muted and archived
+and the contact sees you typing. Desktop notifications hide private content
+unless you choose to show the sender or a preview, open the chat on click and
+can be answered from the bar. Muted and archived
 chats stay quiet.
 
 **Several accounts, one list.** Link more than one number: the chat list
@@ -108,7 +109,9 @@ comes with Omarchy.
 
 **Open from the Apps menu.** Press `Super+Space` and search for **OmaWhatsApp**.
 If you already set up the app, the entry is added automatically after updating
-the plugin and restarting the shell.
+the plugin and restarting the shell. A launcher of the same name that you made
+yourself is left as it is, and an Apps folder that cannot be written is skipped;
+Settings → Sync says so, and nothing else is held up. Installs managed by an outside plugin manager do not get the entry.
 
 **Add the shortcut.** Copy the `Super+Shift+W` line from
 [`omarchy/bindings.lua.example`](omarchy/bindings.lua.example) into

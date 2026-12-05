@@ -34,7 +34,13 @@ Rectangle {
   property string unlinkConfirming: ""
   // Remove from this computer waits for a second click too.
   property bool removeConfirming: false
-  onCurrentChanged: { unlinkConfirming = ""; removeConfirming = false }
+  // A higher notification content level waits for an explicit confirmation.
+  property string notifyContentConfirming: ""
+  onCurrentChanged: { unlinkConfirming = ""; removeConfirming = false; notifyContentConfirming = "" }
+  readonly property var notifyContentLevels: ["generic", "sender", "preview"]
+  readonly property string notifyContent: service
+    && notifyContentLevels.indexOf(service.notificationsContent) >= 0
+    ? service.notificationsContent : "generic"
   // In the narrow layout the section list and a section page take turns.
   property bool narrowPage: false
   readonly property bool live: !demoMode && !!service
@@ -69,7 +75,11 @@ Rectangle {
     for (var i = 0; i < sections.length; i++) if (sections[i].id === id) return sections[i].label
     return ""
   }
+  // Opened straight on a page (the ? shortcut list): Escape closes Settings
+  // instead of stopping at the section list first.
+  property bool directPage: false
   function focusSections() {
+    directPage = false
     narrowPage = false
     sectionList.currentIndex = sections.findIndex(entry => entry.id === current)
     sectionList.forceActiveFocus(Qt.TabFocusReason)
@@ -81,16 +91,45 @@ Rectangle {
     return false
   }
 
+  function revealPageControl(item) {
+    var y = item.mapToItem(pageFlick.contentItem, 0, 0).y
+    if (y < pageFlick.contentY) pageFlick.contentY = y
+    else if (y + item.height > pageFlick.contentY + pageFlick.height)
+      pageFlick.contentY = y + item.height - pageFlick.height
+  }
+
+  function findPageControl(node, name) {
+    if (!node) return null
+    if (node.objectName === name) return node
+    for (var i = 0; i < node.children.length; i++) {
+      var found = findPageControl(node.children[i], name)
+      if (found) return found
+    }
+    return null
+  }
+
+  // A row that appears or disappears under the keyboard (a confirmation)
+  // hands focus to the first of these controls that can take it, once the
+  // page has laid the change out, so keys keep reaching Settings.
+  function focusPageControl(names) {
+    Qt.callLater(function() {
+      if (!settings.visible) return
+      for (var i = 0; i < names.length; i++) {
+        var target = findPageControl(pageColumn, names[i])
+        if (!target || !target.visible || !target.enabled) continue
+        target.forceActiveFocus(Qt.TabFocusReason)
+        if (target.activeFocus) { revealPageControl(target); return }
+      }
+    })
+  }
+
   function movePageControl(step, entering) {
     var focused = settings.Window.window.activeFocusItem
     var start = containsItem(pageFlick, focused) ? focused : pageFlick
     var next = start.nextItemInFocusChain(step > 0)
     if (next !== start && next !== pageFlick && containsItem(pageFlick, next)) {
       next.forceActiveFocus(Qt.TabFocusReason)
-      var y = next.mapToItem(pageFlick.contentItem, 0, 0).y
-      if (y < pageFlick.contentY) pageFlick.contentY = y
-      else if (y + next.height > pageFlick.contentY + pageFlick.height)
-        pageFlick.contentY = y + next.height - pageFlick.height
+      revealPageControl(next)
     } else if (!entering) {
       // Information-only pages and notes below the last control still scroll.
       pageFlick.contentY = Math.max(0, Math.min(pageFlick.contentHeight - pageFlick.height,
@@ -129,7 +168,7 @@ Rectangle {
         last.forceActiveFocus(Qt.BacktabFocusReason)
       }
     } else if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier) {
-      if (containsItem(pageFlick, focused)) focusSections()
+      if (containsItem(pageFlick, focused) && !directPage) focusSections()
       else closeRequested()
     } else if (event.modifiers === Qt.NoModifier && sectionList.activeFocus
                && [Qt.Key_Enter, Qt.Key_Return, Qt.Key_Space].includes(event.key)) {
@@ -145,24 +184,27 @@ Rectangle {
   }
 
   Instantiator {
+    // Only the keys the user assigned in Settings → Shortcuts. These start
+    // unassigned, and a built-in fallback here would collide with any window
+    // action given the same keys; plain H/J/K/L and the arrows always work.
     model: [
-      { action: "panePrevious", sequence: "Ctrl+H", key: Qt.Key_H },
-      { action: "paneDown", sequence: "Ctrl+J", key: Qt.Key_J },
-      { action: "paneUp", sequence: "Ctrl+K", key: Qt.Key_K },
-      { action: "paneNext", sequence: "Ctrl+L", key: Qt.Key_L }
+      { action: "panePrevious", key: Qt.Key_H },
+      { action: "paneDown", key: Qt.Key_J },
+      { action: "paneUp", key: Qt.Key_K },
+      { action: "paneNext", key: Qt.Key_L }
     ]
     delegate: Shortcut {
       required property var modelData
-      sequences: settings.app && settings.app.shortcutOverrides
-        && Object.prototype.hasOwnProperty.call(settings.app.shortcutOverrides, modelData.action)
-        ? settings.app.shortcutSequences(modelData.action) : [modelData.sequence]
+      sequences: settings.app && typeof settings.app.shortcutSequences === "function"
+        ? settings.app.shortcutSequences(modelData.action) : []
       enabled: settings.visible
       context: Qt.WindowShortcut
       onActivated: settings.navigate(modelData.key)
     }
   }
 
-  function openSection(id) {
+  function openSection(id, direct) {
+    directPage = direct === true
     current = id
     narrowPage = true
     if (id === "sync" || id === "about") refreshAbout()
@@ -177,6 +219,7 @@ Rectangle {
     focusSections()
     unlinkConfirming = ""
     removeConfirming = false
+    notifyContentConfirming = ""
     refreshAbout()
   }
   // Demo captures show repository-owned figures, never this machine's.
@@ -227,9 +270,28 @@ Rectangle {
     if (section === "notifications") return [
       { kind: "toggle", key: "notify", title: "Desktop notifications",
         subtitle: !notifyAvailable ? "Needs notify-send from libnotify."
-          : (notifyOn ? "Private popups hide chat names, message text and photos. Right-click the bar icon to mute everything."
-            : "Muted; the bar still counts unread chats. Right-click the bar icon to turn them back on."),
+          : (!notifyOn ? "Muted; the bar still counts unread chats. Right-click the bar icon to turn them back on."
+            : notifyContent === "preview" ? "Popups show the chat, who wrote and the start of the message. Right-click the bar icon to mute everything."
+            : notifyContent === "sender" ? "Popups show the chat and who wrote, never the message text. Right-click the bar icon to mute everything."
+            : "Private popups hide chat names, message text and photos. Right-click the bar icon to mute everything."),
         checked: notifyOn, available: notifyAvailable || notifyOn, busy: controlBusy },
+      { kind: "choice", key: "notify_content", title: "What popups show",
+        current: notifyContent, prefix: "settingChoice-notify_content-",
+        options: [{ value: "generic", label: "Nothing private" }, { value: "sender", label: "Sender" },
+                  { value: "preview", label: "Sender and preview" }] },
+      // Always present, hidden while nothing waits: the page's Repeater is
+      // keyed by the row count, and a changing count would rebuild every
+      // row, the focused chip or button included, and drop keyboard focus.
+      { kind: "action", key: "notify_content_confirm",
+        hidden: settings.notifyContentConfirming === "",
+        title: settings.notifyContentConfirming === "preview"
+          ? "Show who wrote and the start of each message?" : "Show who wrote each message?",
+        subtitle: "Anyone near your screen can read it, and another notification service may keep it in its history. OmaWhatsApp marks these popups as not for history and never shows photos, so one held back over a fullscreen window leaves no trace.",
+        button: settings.notifyContentConfirming === "preview" ? "Show previews" : "Show sender",
+        available: notifyOn },
+      { kind: "action", key: "notify_content_cancel", title: "Keep the current popups",
+        hidden: settings.notifyContentConfirming === "",
+        subtitle: "Nothing changes.", button: "Cancel", available: true },
       { kind: "toggle", key: "notify_reply", title: "Reply from the bar when clicking a notification",
         subtitle: value("notifyReply", true)
           ? "A small reply view opens by the bar on that chat; Esc closes it."
@@ -299,7 +361,11 @@ Rectangle {
         { kind: "toggle", key: "start_at_login", title: "Start with the system",
           subtitle: value("startAtLogin", true)
             ? "Messages and popups arrive as soon as you log in."
-            : "At login OmaWhatsApp stays closed. Open it from the Apps menu, the bar or with Super+Shift+W.",
+            // Only an install whose setup placed the launcher has an Apps menu
+            // entry; a My Plugins install ("managed") or a skipped one has none.
+            : "At login OmaWhatsApp stays closed. Open it from "
+              + (value("launcherState", "") === "ok" ? "the Apps menu, the bar" : "the bar")
+              + " or with Super+Shift+W.",
           checked: value("startAtLogin", true), busy: busy },
         { kind: "action", key: "quit", title: "Quit OmaWhatsApp",
           subtitle: "Stops receiving messages, popups and showing you online until you open it again. Ctrl+Q in the app.",
@@ -318,6 +384,12 @@ Rectangle {
           button: settings.removeConfirming ? "Remove" : "Remove…",
           available: live && !value("setupWriting", false) }
       ]
+      if (live && value("launcherState", "") === "foreign")
+        rows.push({ kind: "note", text: "The Apps menu entry was not added: " + value("launcherPath", "")
+          + " belongs to something else and was left as it is. Move it away and OmaWhatsApp adds its own." })
+      else if (live && value("launcherState", "") === "unavailable")
+        rows.push({ kind: "note", text: "The Apps menu entry was not added: the folder for "
+          + value("launcherPath", "") + " cannot be written. Everything else is set up; make the folder writable and OmaWhatsApp adds its entry." })
       var teardown = live ? value("lastTeardown", null) : null
       if (teardown && Array.isArray(teardown.kept) && teardown.kept.length > 0)
         rows.push({ kind: "note", text: "Left as they were, because they were changed after the app wrote them or are not the app's: "
@@ -416,6 +488,25 @@ Rectangle {
     if (!live) return false
     switch (row.key) {
     case "notify": return service.setNotifications(next, null)
+    case "notify_content":
+      // Showing less applies at once; showing more waits for confirmation.
+      if (notifyContentLevels.indexOf(next) > notifyContentLevels.indexOf(notifyContent)) {
+        notifyContentConfirming = next
+        focusPageControl(["setting-notify_content_confirm", "setting-notify_content_cancel"])
+        return false
+      }
+      notifyContentConfirming = ""
+      return service.setNotifications(null, null, null, next, false)
+    case "notify_content_confirm": {
+      var level = notifyContentConfirming
+      notifyContentConfirming = ""
+      focusPageControl(["settingChoice-notify_content-" + (level || notifyContent)])
+      return level !== "" && service.setNotifications(null, null, null, level, true)
+    }
+    case "notify_content_cancel":
+      notifyContentConfirming = ""
+      focusPageControl(["settingChoice-notify_content-" + notifyContent])
+      return true
     case "notify_preview": return service.setNotifications(null, next)
     case "notify_sound": return service.setNotifications(null, null, next)
     case "auto_download_media": return service.setAutoDownloadMedia(next)
@@ -594,6 +685,8 @@ Rectangle {
           required property int index
           readonly property var row: rowRepeater.rows[index] || ({})
           width: pageColumn.width
+          active: row.hidden !== true
+          visible: active
           sourceComponent: row.kind === "toggle" ? toggleRow
             : row.kind === "choice" ? choiceRow
             : row.kind === "info" ? infoRow
@@ -623,7 +716,8 @@ Rectangle {
     Rectangle {
       anchors.fill: parent
       anchors.margins: -2
-      radius: height / 2
+      // Match the switch: a pill on rounded themes, square on sharp ones.
+      radius: control.rounded ? height / 2 : 0
       color: "transparent"
       border.width: control.activeFocus ? 1 : 0
       border.color: settings.accent
@@ -631,6 +725,7 @@ Rectangle {
   }
 
   component KeyboardChoice: Rectangle {
+    id: choice
     required property var option
     signal chosenByUser()
     activeFocusOnTab: true
@@ -640,6 +735,16 @@ Rectangle {
     Keys.onReturnPressed: chosenByUser()
     Keys.onEnterPressed: chosenByUser()
     Keys.onSpacePressed: chosenByUser()
+    // Left and Right move between the chips of one row; at either end they
+    // fall through to the section navigation H and L give everywhere else.
+    Keys.onLeftPressed: event => event.accepted = event.modifiers === Qt.NoModifier && focusSibling(false)
+    Keys.onRightPressed: event => event.accepted = event.modifiers === Qt.NoModifier && focusSibling(true)
+    function focusSibling(forward) {
+      var next = nextItemInFocusChain(forward)
+      if (!next || next === choice || next.parent !== choice.parent || next.chosenByUser === undefined) return false
+      next.forceActiveFocus(Qt.TabFocusReason)
+      return true
+    }
     TapHandler { onTapped: chosenByUser() }
   }
 
@@ -999,8 +1104,8 @@ Rectangle {
             }
           }
           Button {
-            focusable: true
             id: accountAction
+            focusable: true
             objectName: (accountCard.linked ? "accountUnlink-" : "accountLink-") + accountCard.name
             visible: !accountCard.confirming
             anchors.right: parent.right
@@ -1057,8 +1162,8 @@ Rectangle {
           Row {
             spacing: Style.space(8)
             Button {
-              focusable: true
               objectName: "accountUnlinkConfirm-" + accountCard.name
+              focusable: true
               text: "Unlink " + accountCard.label
               enabled: settings.live && accountCard.row.busy !== true
               foreground: settings.urgent
@@ -1068,8 +1173,8 @@ Rectangle {
               onClicked: settings.accountUnlink(accountCard.entry)
             }
             Button {
-              focusable: true
               objectName: "accountUnlinkCancel-" + accountCard.name
+              focusable: true
               text: "Cancel"
               foreground: settings.foreground
               accent: settings.accent
@@ -1248,8 +1353,8 @@ Rectangle {
         }
       }
       Button {
-        focusable: true
         id: actionButton
+        focusable: true
         objectName: "setting-" + (row.key || "")
         anchors.right: parent.right
         anchors.rightMargin: Style.space(12)
@@ -1311,8 +1416,8 @@ Rectangle {
             font.pixelSize: Style.font.bodySmall
           }
           Button {
-            focusable: true
             objectName: "setting-link"
+            focusable: true
             text: "Link"
             enabled: row.available !== false && accountName.text.trim() !== ""
             foreground: settings.foreground

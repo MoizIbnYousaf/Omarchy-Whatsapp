@@ -41,6 +41,23 @@ In the full app, Alt+1–9 opens the corresponding conversation in the current c
 
 Pane focus moves between the chat list and conversation history. Opening a selected chat with Enter also focuses its history. Use H/L or Left/Right on the filter row and the sidebar header. From the first chat, navigate up through the filters and search to reach New chat, Settings and Hide chat list. Up in the search field also reaches the header. Enter or Space activates its focused button. Navigate down from the newest message to reach the composer. Assign keys for the directional actions under Settings → Shortcuts.
 
+The directional actions start unassigned so an upgrade never takes a key you
+already use. To move with `Ctrl+H/J/K/L`:
+
+1. In Settings → Shortcuts, give **Switch chat** another key, since it uses
+   `Ctrl+K` by default. The editor refuses `Ctrl+K` for Navigate up until then
+   and names the action holding it.
+2. Assign `Ctrl+H` to Focus previous pane, `Ctrl+J` to Navigate down, `Ctrl+K`
+   to Navigate up and `Ctrl+L` to Focus next pane.
+
+A mouse click on New chat, Settings or Hide chat list leaves keyboard focus
+where it was, so typing continues in the message box. Closing Settings, by any
+route, returns focus to where it was when Settings opened.
+
+Rolling back to 0.20.1 or earlier ignores these four bindings and keeps every
+other custom shortcut. They apply again after upgrading, unless a shortcut was
+saved in the older release meanwhile, which drops them.
+
 ## Writing
 
 | Action | Default keys |
@@ -80,9 +97,17 @@ Pane focus moves between the chat list and conversation history. Opening a selec
 | --- | --- |
 | Send forwarded messages | `Ctrl+Enter` |
 
+## Shortcut list
+
+`?` (outside the message box) or `F1` (anywhere) opens Settings → Shortcuts
+with focus in the list. Escape closes it and returns focus to where you were.
+A binding you assign to `?` or `F1` in the editor takes precedence wherever
+its action applies; where it does not, the key still opens the list. The same
+holds for H/L and Left/Right on the filter row and the sidebar buttons.
+
 ## Settings
 
-Use J/K or the arrows to highlight a section. Enter or L opens it. J/K move through its available controls and H returns to the sections. Ctrl+H/J/K/L work inside Settings, including while typing in a field. Custom directional bindings take precedence when configured. Space or Enter activates a focused switch, choice or button. Escape returns from the page to the sections, then closes Settings.
+Use J/K or the arrows to highlight a section. Enter or L opens it. J/K move through its available controls and H returns to the sections. The keys you assign to the four directional actions also work inside Settings, including while typing in a field; a choice row's chips move with Left and Right before leaving the row. Space or Enter activates a focused switch, choice or button. Escape returns from the page to the sections, then closes Settings.
 
 ## Desktop and standard controls
 

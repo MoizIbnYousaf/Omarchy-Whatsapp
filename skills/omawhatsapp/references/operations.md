@@ -206,15 +206,20 @@ Inspect only the non-identifying notification state:
 Change notifications only when the user explicitly asks:
 
 ```bash
-printf '{"enabled":true,"preview":false}\n' | "$oma" notify-mode
-printf '{"preview":true}\n' | "$oma" notify-mode
+printf '{"enabled":true}\n' | "$oma" notify-mode
+printf '{"content":"generic"}\n' | "$oma" notify-mode
 printf '{"enabled":false}\n' | "$oma" notify-mode
 ```
 
-While notifications are enabled, future popups send the chat name and, in
-multi-account setups, the account label to the desktop notification daemon;
-the daemon may retain them in history. With previews enabled, sender names and
-message text also cross that boundary. The resident app owns the `notify`
+`content` is `generic` (the default: fixed text only), `sender` or `preview`.
+Lowering it needs nothing more. Raising it needs `"confirmed":true` and is a
+privacy decision only the user makes in person; never raise it on an agent's
+initiative. At `sender`, popups send the chat name, the account label in
+multi-account setups and a group's author to the desktop notification daemon;
+at `preview`, message text as well. They are marked transient, but a daemon
+other than Omarchy's may still retain them. The legacy `preview` flag never
+raises the level; `"preview":false` lowers `preview` to `sender`, so an older
+client's "no previews" keeps message text out of popups. The resident app owns the `notify`
 sweep; never invoke it as a test over a real archive. Use demo data or mocks
 when testing notification behavior.
 

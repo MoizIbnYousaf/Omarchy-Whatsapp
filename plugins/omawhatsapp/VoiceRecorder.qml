@@ -226,7 +226,14 @@ Item {
     discardRequested = false
   }
 
-  AudioInput { id: microphone; muted: false }
+  SystemAudioInput {
+    id: microphone
+    objectName: "voiceRecorderMicrophone"
+    muted: false
+    // Pick up a newly chosen headset between notes, never mid-recording.
+    followDefault: root.state !== "preparing" && root.state !== "recording"
+      && root.state !== "finalizing"
+  }
 
   MediaRecorder {
     id: recorder

@@ -22,5 +22,12 @@ Rectangle {
   implicitHeight: size
   color: "transparent"
   Text { anchors.centerIn: parent; text: root.iconText }
-  MouseArea { anchors.fill: parent; onClicked: root.clicked() }
+  // As the shell's button: a focusable button takes focus on click.
+  MouseArea {
+    anchors.fill: parent
+    onClicked: {
+      if (root.focusable) root.forceActiveFocus()
+      root.clicked()
+    }
+  }
 }

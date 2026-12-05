@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.21.0 — Keyboard navigation, notification content and audio that follows your devices
+
+- Play voice notes, videos and recording previews on the speakers or headphones
+  you switch to, without restarting the shell, and record from the microphone
+  you switch to. A recording in progress keeps its microphone until it stops.
+  Thanks to @MarlonPassos-git for #37.
+- Move around the full app by keyboard: new Focus previous/next pane and
+  Navigate up/down actions (unassigned; see Shortcuts for the `Ctrl+H/J/K/L`
+  setup, which first moves Switch chat off `Ctrl+K`), H/L and Left/Right on the
+  filter row and the New chat, Settings and Hide chat list buttons, and Enter or
+  Space on them. Thanks to @MarlonPassos-git for #38 (refs #36).
+- Changed: Enter on a highlighted chat now opens it with its history focused;
+  `C` still jumps to the message box. `K` or Up on the first chat moves to the
+  filters instead of staying put.
+- Navigate Settings by keyboard: J/K through sections and controls, L or Enter to
+  open, H or Escape back, Space or Enter on switches, choices and buttons, and
+  Tab kept inside Settings. Thanks to @MarlonPassos-git for #39 (refs #36).
+- Closing Settings by any route returns keyboard focus to where it was, and a
+  mouse click on a sidebar button no longer leaves focus on that button.
+- Open OmaWhatsApp from Omarchy's Apps menu (`Super+Space`). Setup adds the
+  entry, existing installs get it after updating (except installs managed by
+  My Plugins), and Remove takes it away.
+  A launcher of the same name that belongs to something else, or an Apps
+  folder that cannot be written, is left alone and never blocks setup. Thanks to @MarlonPassos-git for #41.
+- Choose what desktop popups show: Nothing private (still the default, also after
+  upgrading), Sender, or Sender and preview. Showing more asks first; showing
+  less applies at once, even to popups already queued. Content never touches
+  process arguments: it goes to the notification service over the session
+  bus, marked to stay out of its history, and falls back to the generic popup
+  if the bus is unavailable. Under do not disturb the generic popup is sent
+  instead so the history keeps a trace; over a fullscreen window Omarchy drops
+  these popups without one. An older client's "no previews" answer (the
+  helper's legacy `preview: false`) lowers Sender and preview to Sender.
+  Thanks to @MarlonPassos-git for #40.
+- Press `?` or `F1` for the shortcut list; Escape returns to where you were.
+  A binding you assigned to `?`, `F1`, H or L keeps working where its action
+  applies.
+  Escape now closes the chat list's right-click menu, the chat header menu, the
+  attachment tray and the message box's right-click menu, which used to ignore
+  it, and focus returns to where each was opened from (refs #36).
+- Upgrade: update the plugin (`omarchy plugin update io.github.moizibnyousaf.omawhatsapp`)
+  and restart the shell. Popups stay generic until you choose more in
+  Settings → Notifications. The private wacli build is unchanged.
+- Thanks to Marlon Felipe dos Passos (@MarlonPassos-git) for #37, #38, #39 and
+  #41, and for the keyboard (#36) and notification (#40) requests.
+
 ## 0.20.1 — Connection status, second accounts and image previews
 
 - Show a connected account as connected again. On systemd 262, journalctl lists

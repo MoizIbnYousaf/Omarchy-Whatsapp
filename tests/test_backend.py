@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from typing import Any
 import time
 import unittest
 from unittest import mock
@@ -102,6 +103,12 @@ class BackendTests(unittest.TestCase):
         environment = mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(runtime)})
         environment.start()
         self.addCleanup(environment.stop)
+        # Omarchy's do not disturb changes how popups are delivered: never
+        # read the desktop session's.
+        quiet = mock.patch.object(backend_module, "OMARCHY_NOTIFICATION_STATE",
+                                  self.root / "omarchy-notifications-absent.json")
+        quiet.start()
+        self.addCleanup(quiet.stop)
         self.store = self.root / "wacli"
         self.store.mkdir()
         self.wacli = self.root / "wacli-bin"
@@ -675,8 +682,24 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(chats["archive@g.us"]["notification_unread"], 0)
 
     def _enable_notifications(self, preview: bool = True) -> None:
+        # The tests of popup text opt in to content; generic is the default.
         with mock.patch.object(self.backend, "_notify_send_ready", return_value=True):
-            self.backend.set_notifications(True, preview)
+            self.backend.set_notifications(True, preview,
+                                           content="preview" if preview else "sender",
+                                           confirmed=True)
+
+    def _shown(self, call: Any) -> tuple[str, str]:
+        """What the popup shows: the richest content variant, escaped as the
+        notify-open child escapes it, or the fixed generic text."""
+        content = call.args[3] if len(call.args) > 3 else None
+        for level in ("preview", "sender"):
+            if isinstance(content, dict) and isinstance(content.get(level), dict):
+                variant = content[level]
+                return (self.backend._notification_text(
+                            variant["summary"], backend_module.MAX_NOTIFY_SUMMARY, markup=True),
+                        self.backend._notification_text(
+                            variant["body"], backend_module.MAX_NOTIFY_BODY, markup=True))
+        return (backend_module.NOTIFY_GENERIC_SUMMARY, backend_module.NOTIFY_GENERIC_BODY)
 
     def _arrive(self, jid: str, msg_id: str, timestamp: int, unread: int,
                 text: str = "new", sender: str = "Sam") -> None:
@@ -709,12 +732,12 @@ class BackendTests(unittest.TestCase):
             result = self.backend.notify(skip_jid)
         self.last_targets = [call.args[2] if len(call.args) > 2 else None
                              for call in deliver.call_args_list]
-        return result, [call.args[:2] for call in deliver.call_args_list]
+        return result, [self._shown(call) for call in deliver.call_args_list]
 
     def test_desktop_notifications_are_on_by_default_but_need_notify_send(self) -> None:
         # The owner found notifications "not working": they were off by default.
         self.assertEqual(self.backend._preferences()["notifications"],
-                         {"enabled": True, "preview": True, "sound": True})
+                         {"enabled": True, "preview": True, "sound": True, "content": "generic"})
         with mock.patch.object(self.backend, "_notify_send_ready", return_value=False):
             with self.assertRaisesRegex(backend_module.OmaWhatsAppError, "notify-send"):
                 self.backend.set_notifications(True, None)
@@ -739,7 +762,7 @@ class BackendTests(unittest.TestCase):
         target.chmod(0o600)
         preferences = self.backend._preferences()
         self.assertEqual(preferences["notifications"],
-                         {"enabled": False, "preview": False, "sound": True},
+                         {"enabled": False, "preview": False, "sound": True, "content": "generic"},
                          "the existing notification choice is preserved")
         self.assertFalse(preferences["auto_refresh_avatars"])
         self.assertEqual(preferences["stores"][str(self.store)]["notified"], {},
@@ -763,7 +786,8 @@ class BackendTests(unittest.TestCase):
 
         self._enable_notifications()
         stored = json.loads((self.root / "state" / "preferences.json").read_text(encoding="utf-8"))
-        self.assertEqual(stored["notifications"], {"enabled": True, "preview": True, "sound": True})
+        self.assertEqual(stored["notifications"],
+                         {"enabled": True, "preview": True, "sound": True, "content": "preview"})
         self.assertIn("team@g.us", stored["stores"][str(self.store)]["notified"])
 
         self._arrive("team@g.us", "t3", 31, 4)
@@ -783,28 +807,25 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(preview({"preview": "[weird]", "last_media_type": "weird"}),
                          "📎 Attachment")
 
-    def test_popup_carries_the_cached_chat_photo_and_the_app_icon(self) -> None:
+    def test_popup_never_carries_a_chat_photo_only_the_app_icon(self) -> None:
         self._enable_notifications()
         self._arrive("team@g.us", "t3", 31, 4)
-
-        def attach(chats, accounts):
-            for chat in chats:
-                chat["avatar_path"] = str(self.preview)
-
-        with mock.patch.object(self.backend, "_attach_cached_avatars", side_effect=attach), \
+        with mock.patch.object(self.backend, "_attach_cached_avatars") as attach, \
              mock.patch.object(self.backend, "_play_message_sound", return_value=False):
             with mock.patch.object(self.backend, "_notify_send_ready", return_value=True), \
                  mock.patch.object(self.backend, "_deliver_notification",
                                    return_value=True) as deliver:
                 self.backend.notify()
-        self.assertEqual(deliver.call_args.args[3], str(self.preview))
+        attach.assert_not_called()
+        self.assertNotIn("avatar", json.dumps(deliver.call_args.args[3]))
         with mock.patch.object(backend_module.subprocess, "Popen") as popen:
             self.backend._deliver_notification(
-                "Design team", "Sam: new", {"account": "", "jid": "team@g.us"}, str(self.preview))
+                "", "", {"account": "", "jid": "team@g.us"},
+                {"sender": {"summary": "Design team", "body": "Sam: 1 new message"}})
         request = json.loads(popen.return_value.stdin.write.call_args.args[0].decode("utf-8"))
         self.assertIn("--icon=whatsapp", request["command"])
         self.assertFalse(any("image-path" in part for part in request["command"]))
-        self.assertNotIn("Sam: new", request["command"])
+        self.assertNotIn("Sam: 1 new message", request["command"])
 
     def test_one_sound_per_pass_and_none_when_turned_off(self) -> None:
         self._enable_notifications()
@@ -867,7 +888,8 @@ class BackendTests(unittest.TestCase):
         self._enable_notifications(preview=False)
         self._arrive("team@g.us", "t3", 31, 5, text="secret")
         result, sent = self._notify()
-        self.assertEqual(sent[0], ("Design team · 2 new", "2 new messages"))
+        # Sender level: who, and how many, but never the text.
+        self.assertEqual(sent[0], ("Design team · 2 new", "Sam: 2 new messages"))
 
     def test_a_chat_read_elsewhere_still_notifies_with_zero_unread(self) -> None:
         self._enable_notifications()
@@ -939,24 +961,237 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(request["command"][-2:], ["OmaWhatsApp", "New messages. Open OmaWhatsApp to read them."])
         self.assertEqual(request["target"]["jid"], "team@g.us")
 
+    def test_popups_stay_generic_by_default_and_after_an_upgrade(self) -> None:
+        self.assertEqual(self.backend._preferences()["notifications"]["content"], "generic")
+        # The legacy preview flag (true by default) is never consent to content.
+        with self.backend._state_lock("preferences.lock"):
+            value = self.backend._preferences()
+            value["notifications"] = {"enabled": True, "preview": True, "sound": True}
+            self.backend._write_preferences(value)
+        self.assertEqual(self.backend._preferences()["notifications"]["content"], "generic")
+        with mock.patch.object(self.backend, "_notify_send_ready", return_value=True):
+            self.backend.set_notifications(True, True)
+        self._arrive("team@g.us", "t3", 31, 4, text="private text", sender="Sam")
+        result, sent = self._notify()
+        self.assertEqual(result["sent"], 1)
+        self.assertEqual(sent[0], (backend_module.NOTIFY_GENERIC_SUMMARY,
+                                   backend_module.NOTIFY_GENERIC_BODY))
+
+    def test_showing_more_needs_confirmation_and_showing_less_does_not(self) -> None:
+        def level() -> str:
+            return self.backend._preferences()["notifications"]["content"]
+
+        for attempt in ({"content": "sender"}, {"content": "preview"},
+                        {"content": "preview", "confirmed": "yes"}):
+            with self.assertRaisesRegex(backend_module.OmaWhatsAppError, "Confirm"):
+                self.backend.set_notifications(**attempt)
+            self.assertEqual(level(), "generic", attempt)
+        self.backend.set_notifications(content="preview", confirmed=True)
+        self.assertEqual(level(), "preview")
+        self.backend.set_notifications(content="preview")
+        self.assertEqual(level(), "preview", "the same level needs no confirmation")
+        self.backend.set_notifications(content="sender")
+        self.assertEqual(level(), "sender", "lowering applies at once")
+        with self.assertRaisesRegex(backend_module.OmaWhatsAppError, "Confirm"):
+            self.backend.set_notifications(content="preview")
+        self.assertEqual(level(), "sender")
+        self.backend.set_notifications(content="generic")
+        self.assertEqual(level(), "generic")
+        with self.assertRaisesRegex(backend_module.OmaWhatsAppError, "nothing private"):
+            self.backend.set_notifications(content="everything", confirmed=True)
+
+    def test_no_previews_from_an_older_client_lowers_the_popup_content(self) -> None:
+        # The terminal app's "Show private previews? no" sends only the flag.
+        self._enable_notifications()
+        self.assertEqual(self.backend._preferences()["notifications"]["content"], "preview")
+        with mock.patch.object(self.backend, "_notify_send_ready", return_value=True):
+            stored = self.backend.set_notifications(True, False, True)["notifications"]
+        self.assertEqual(stored["content"], "sender")
+        self._arrive("team@g.us", "t3", 31, 4, text="private text", sender="Sam")
+        result, sent = self._notify()
+        self.assertEqual(sent, [("Design team", "Sam: 1 new message")])
+        # A lower level stays as it is, and yes is never consent to show more.
+        self.backend.set_notifications(content="generic")
+        self.backend.set_notifications(None, False)
+        self.assertEqual(self.backend._preferences()["notifications"]["content"], "generic")
+        self.backend.set_notifications(None, True)
+        self.assertEqual(self.backend._preferences()["notifications"]["content"], "generic")
+        # Asked together, no previews still wins over a confirmed preview.
+        self.backend.set_notifications(None, False, content="preview", confirmed=True)
+        self.assertEqual(self.backend._preferences()["notifications"]["content"], "sender")
+
+    def test_the_level_is_rechecked_when_the_popup_is_shown(self) -> None:
+        content = {"preview": {"summary": "Design team", "body": "Sam: hello"},
+                   "sender": {"summary": "Design team", "body": "Sam: 1 new message"}}
+        self._enable_notifications()
+        self.assertEqual(self.backend._notification_content(content),
+                         ("Design team", "Sam: hello"))
+        self.backend.set_notifications(content="sender")
+        self.assertEqual(self.backend._notification_content(content),
+                         ("Design team", "Sam: 1 new message"))
+        self.backend.set_notifications(content="generic")
+        self.assertIsNone(self.backend._notification_content(content))
+        self.backend.set_notifications(content="preview", confirmed=True)
+        self.backend.set_notifications(False, None)
+        self.assertIsNone(self.backend._notification_content(content),
+                          "turned off while queued: nothing private is shown")
+        self.assertIsNone(self.backend._notification_content("not a dict"))
+
+    def test_shown_content_is_escaped_bidi_free_and_bounded(self) -> None:
+        self._enable_notifications()
+        content = {"preview": {"summary": "<b>Team</b>\u202e" + "x" * 500,
+                               "body": "a & b\n<i>c</i>\u2066" + "y" * 900}}
+        summary, body = self.backend._notification_content(content)
+        self.assertNotIn("<", summary + body)
+        self.assertNotIn("\u202e", summary)
+        self.assertNotIn("\u2066", body)
+        self.assertTrue(summary.startswith("&lt;b&gt;Team&lt;/b&gt;"))
+        self.assertTrue(body.startswith("a &amp; b &lt;i&gt;c&lt;/i&gt;"))
+        self.assertLessEqual(len(summary.replace("&lt;", "<").replace("&gt;", ">")),
+                             backend_module.MAX_NOTIFY_SUMMARY)
+
+    def test_content_goes_over_the_bus_and_a_click_opens_the_chat(self) -> None:
+        self._enable_notifications()
+        calls: dict[str, Any] = {}
+
+        class Bus:
+            def __init__(self, timeout: float = 0) -> None:
+                pass
+
+            def __enter__(self) -> "Bus":
+                return self
+
+            def __exit__(self, *_: Any) -> None:
+                pass
+
+        def notify(bus, summary, body, **options):
+            calls.update(options, summary=summary, body=body)
+            return 91
+
+        shell = self.root / "omarchy-shell"
+        shell.write_text("#!/bin/sh\n", encoding="utf-8")
+        opened: list[list[str]] = []
+        with mock.patch.object(backend_module.omawhatsapp_dbus, "Connection", Bus), \
+                mock.patch.object(backend_module.omawhatsapp_dbus, "notify", side_effect=notify), \
+                mock.patch.object(backend_module.omawhatsapp_dbus, "wait_for_action",
+                                  return_value="default"), \
+                mock.patch.object(backend_module.subprocess, "Popen") as popen, \
+                mock.patch.object(backend_module, "OMARCHY_SHELL", shell), \
+                mock.patch.object(backend_module, "run_bounded",
+                                  side_effect=lambda argv, **_: opened.append(list(argv))
+                                  or subprocess.CompletedProcess(argv, 0, "", "")):
+            result = self.backend.notify_open({
+                "command": [str(backend_module.NOTIFY_SEND)],
+                "target": {"account": "", "jid": "team@g.us"},
+                "content": {"preview": {"summary": "Design team", "body": "Sam: <hi>"}}})
+        popen.assert_not_called()
+        self.assertTrue(result["opened"])
+        self.assertEqual(calls["summary"], "Design team")
+        self.assertEqual(calls["body"], "Sam: &lt;hi&gt;")
+        self.assertIs(calls["hints"]["transient"], True)
+        self.assertEqual(calls["hints"]["category"], "im.received")
+        self.assertEqual(calls["actions"], ["default", "Open chat"])
+        self.assertEqual(self.backend._notify_ids().get("\nteam@g.us"), 91)
+        self.assertEqual(len(opened), 1)
+        self.assertNotIn("hi", " ".join(opened[0]))
+
+    def test_do_not_disturb_sends_the_generic_popup_that_history_keeps(self) -> None:
+        # Omarchy drops a transient popup it holds back under do not disturb;
+        # the generic one goes to its history, as at Nothing private.
+        self._enable_notifications()
+        dnd = self.root / "omarchy-notifications.json"
+        dnd.write_text(json.dumps({"dnd": True}), encoding="utf-8")
+        request = {"command": [str(backend_module.NOTIFY_SEND)],
+                   "target": {"account": "", "jid": "team@g.us"},
+                   "content": {"preview": {"summary": "Design team", "body": "Sam: hi"}}}
+        with mock.patch.object(backend_module, "OMARCHY_NOTIFICATION_STATE", dnd), \
+                mock.patch.object(backend_module.omawhatsapp_dbus, "Connection") as connection, \
+                mock.patch.object(backend_module.subprocess, "Popen",
+                                  return_value=self._fake_notify_send(b"42\n")) as popen:
+            self.backend.notify_open(dict(request))
+        connection.assert_not_called()
+        argv = popen.call_args.args[0]
+        self.assertEqual(argv[-2:], [backend_module.NOTIFY_GENERIC_SUMMARY,
+                                     backend_module.NOTIFY_GENERIC_BODY])
+        self.assertNotIn("Design team", " ".join(argv))
+        dnd.write_text(json.dumps({"dnd": False}), encoding="utf-8")
+        with mock.patch.object(backend_module, "OMARCHY_NOTIFICATION_STATE", dnd), \
+                mock.patch.object(backend_module.omawhatsapp_dbus, "Connection",
+                                  side_effect=backend_module.omawhatsapp_dbus.BusError("down")) as connection, \
+                mock.patch.object(backend_module.subprocess, "Popen",
+                                  return_value=self._fake_notify_send(b"42\n")):
+            self.backend.notify_open(dict(request))
+        connection.assert_called_once()
+
+    def test_a_notify_sent_but_unanswered_never_adds_a_generic_popup(self) -> None:
+        # A slow notification service may still show the content popup: the
+        # generic fallback would be a second popup for the same messages.
+        self._enable_notifications()
+        dbus = backend_module.omawhatsapp_dbus
+
+        class Bus:
+            def __init__(self, timeout: float = 0) -> None:
+                pass
+
+            def __enter__(self) -> "Bus":
+                return self
+
+            def __exit__(self, *_: Any) -> None:
+                pass
+
+        request = {"command": [str(backend_module.NOTIFY_SEND)],
+                   "target": {"account": "", "jid": "team@g.us"},
+                   "content": {"preview": {"summary": "Design team", "body": "Sam: hi"}}}
+        for failure, fallback in ((dbus.Unanswered("timed out"), False),
+                                  (dbus.ErrorReply("org.freedesktop.DBus.Error.ServiceUnknown"), True)):
+            with mock.patch.object(dbus, "Connection", Bus), \
+                    mock.patch.object(dbus, "notify", side_effect=failure), \
+                    mock.patch.object(backend_module.subprocess, "Popen",
+                                      return_value=self._fake_notify_send(b"42\n")) as popen:
+                result = self.backend.notify_open(dict(request))
+            self.assertFalse(result["opened"])
+            self.assertEqual(popen.called, fallback, failure)
+
     def test_notification_process_arguments_never_include_private_content(self) -> None:
         secrets = ["PRIVATE CHAT", "PRIVATE MESSAGE", "/private/avatar.png"]
+        content = {"preview": {"summary": secrets[0], "body": secrets[1]},
+                   "sender": {"summary": secrets[0], "body": "1 new message"}}
         with mock.patch.object(backend_module, "run_bounded",
                                return_value=subprocess.CompletedProcess([], 0)) as run:
-            self.assertTrue(self.backend._deliver_notification(*secrets[:2], image=secrets[2]))
+            self.assertTrue(self.backend._deliver_notification(*secrets[:2]))
         argv = run.call_args.args[0]
         for secret in secrets:
             self.assertNotIn(secret, " ".join(argv))
-        # A pending pre-upgrade request must also be sanitized at execution.
+        # Content for a chat goes to the child on stdin, never on its argv.
+        with mock.patch.object(backend_module.subprocess, "Popen") as popen, \
+                mock.patch.dict(os.environ, {}, clear=False):
+            self.assertTrue(self.backend._deliver_notification(
+                "", "", {"account": "", "jid": "synthetic@g.us"}, content))
+        argv = popen.call_args.args[0]
+        environment = popen.call_args.kwargs.get("env")
+        self.assertIsNone(environment, "the child inherits the environment unchanged")
+        request = json.loads(popen.return_value.stdin.write.call_args.args[0].decode("utf-8"))
+        for secret in secrets:
+            self.assertNotIn(secret, " ".join(argv))
+            self.assertNotIn(secret, " ".join(request["command"]))
+        self.assertEqual(request["content"], content)
+        # A pending pre-upgrade request must also be sanitized at execution,
+        # and a failed bus falls back to the generic popup.
         command = [str(backend_module.NOTIFY_SEND),
                    "--hint=string:image-path:" + secrets[2], "--", *secrets[:2]]
+        self._enable_notifications()
         with mock.patch.object(backend_module.subprocess, "Popen",
-                               return_value=self._fake_notify_send(b"42\n")) as popen:
-            self.backend.notify_open({"command": command, "target": {"jid": "synthetic@g.us"}})
+                               return_value=self._fake_notify_send(b"42\n")) as popen, \
+                mock.patch.object(backend_module.omawhatsapp_dbus, "Connection",
+                                  side_effect=backend_module.omawhatsapp_dbus.BusError("down")):
+            self.backend.notify_open({"command": command, "target": {"jid": "synthetic@g.us"},
+                                      "content": content})
         argv = popen.call_args.args[0]
         for secret in secrets:
             self.assertNotIn(secret, " ".join(argv))
         self.assertIn("--action=default=Open chat", argv)
+        self.assertEqual(argv[-2:], [backend_module.NOTIFY_GENERIC_SUMMARY,
+                                     backend_module.NOTIFY_GENERIC_BODY])
 
     @staticmethod
     def _fake_notify_send(output: bytes):
@@ -1071,7 +1306,9 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(result["pending"], arrivals)
         self.assertEqual(len(sent), backend_module.MAX_NOTIFY_BURST + 1)
         self.assertEqual(sent[-1][0], "OmaWhatsApp")
-        self.assertEqual(sent[-1][1], "2 more chats have new messages")
+        # The overflow popup is always the fixed generic text.
+        self.assertEqual(sent[-1], (backend_module.NOTIFY_GENERIC_SUMMARY,
+                                    backend_module.NOTIFY_GENERIC_BODY))
 
     def test_mute_deadlines_support_seconds_milliseconds_and_forever(self) -> None:
         now = 2_000_000_000.0
@@ -4076,7 +4313,7 @@ sys.exit(0)
 
     def test_notify_sweeps_every_account_and_names_it(self) -> None:
         with mock.patch.object(self.backend, "_notify_send_ready", return_value=True):
-            self.backend.set_notifications(True, True)
+            self.backend.set_notifications(True, True, content="sender", confirmed=True)
         with closing(sqlite3.connect(self.home / "wacli.db")) as connection, connection:
             connection.execute(
                 "UPDATE chats SET last_message_ts = 41, unread_count = 3 WHERE jid = ?",
@@ -4093,7 +4330,7 @@ sys.exit(0)
                                   return_value=True) as deliver:
             result = self.backend.notify()
         self.assertEqual(result["sent"], 1)
-        self.assertEqual(deliver.call_args.args[0], "Family (home) · 2 new")
+        self.assertEqual(deliver.call_args.args[3]["sender"]["summary"], "Family (home) · 2 new")
         stored = json.loads(
             (self.root / "state" / "preferences.json").read_text(encoding="utf-8"))
         self.assertEqual(sorted(stored["stores"]), sorted([str(self.work), str(self.home)]))

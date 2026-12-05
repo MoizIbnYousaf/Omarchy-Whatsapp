@@ -103,9 +103,12 @@ QT_QPA_PLATFORM=offscreen WAYLAND_DISPLAY=/nonexistent/omawhatsapp-test \
    unmutes without replaying the muted messages. Verify the settings switch
    with a mocked write.
 9. Desktop notifications are on by default. Confirm the next incoming message
-   pops up within about a second with the chat photo and one sound, that a photo
+   pops up within about a second with the app icon and one sound, that a photo
    reads "📷 Photo", that Omarchy's do not disturb keeps the sound quiet, that
-   turning off Sound silences it, that popups contain no chat names, message text or photos,
+   turning off Sound silences it, that popups contain no chat names, message text or photos
+   by default, that choosing Sender or Sender and preview in demo mode asks first and that
+   lowering it applies at once (synthetic data only; inspect the generic popup's argv with
+   `ps` and confirm no chat text appears),
    and that muted and archived chats stay silent. Check that the popup still
    arrives with the bar badge preference off, with every window closed, and for
    a chat already read on the phone, while the chat visibly on screen does not

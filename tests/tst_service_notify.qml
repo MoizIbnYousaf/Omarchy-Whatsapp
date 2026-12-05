@@ -62,6 +62,26 @@ TestCase {
     control.exited(0)
   }
 
+  function test_the_content_level_is_sent_and_read_back() {
+    var service = createService()
+    var control = findChild(service, "controlProcess")
+    compare(service.notificationsContent, "generic")
+    verify(service.setNotifications(null, null, null, "preview", true))
+    compare(JSON.parse(control.payload), { content: "preview", confirmed: true })
+    control.stdout.text = JSON.stringify({ ok: true, kind: "notify-mode",
+      notifications: { enabled: true, preview: true, sound: true, content: "preview" } })
+    control.running = false
+    control.exited(0)
+    compare(service.notificationsContent, "preview")
+    verify(service.setNotifications(null, null, null, "sender", "yes"))
+    compare(JSON.parse(control.payload), { content: "sender" }, "only an explicit yes confirms")
+    control.stdout.text = JSON.stringify({ ok: true, kind: "notify-mode",
+      notifications: { enabled: true, preview: true, sound: true, content: "bogus" } })
+    control.running = false
+    control.exited(0)
+    compare(service.notificationsContent, "generic", "an unknown level reads as generic")
+  }
+
   function test_right_click_mutes_at_once_through_the_settings_switch() {
     var service = createService()
     var control = findChild(service, "controlProcess")

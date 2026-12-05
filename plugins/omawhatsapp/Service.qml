@@ -23,6 +23,8 @@ Item {
   property bool offlineMode: false
   property bool notificationsEnabled: false
   property bool notificationsPreview: true
+  // What a popup may show: "generic" (default), "sender" or "preview".
+  property string notificationsContent: "generic"
   property bool notificationsSound: true
   property bool notifyPending: false
   property bool notifyAvailable: true
@@ -1595,9 +1597,14 @@ Item {
     clearNotificationCount(target, scope)
     return acknowledgementQueue.enqueue(scope, target)
   }
-  function setNotifications(enabled, preview, sound) {
+  function setNotifications(enabled, preview, sound, content, confirmed) {
     if (controlProcess.running || writing) return false
     var request = ({})
+    if (["generic", "sender", "preview"].indexOf(content) >= 0) {
+      request.content = content
+      // Only an explicit yes; the helper refuses to show more without it.
+      if (confirmed === true) request.confirmed = true
+    }
     if (enabled !== undefined && enabled !== null) request.enabled = enabled === true
     if (preview !== undefined && preview !== null) request.preview = preview === true
     if (sound !== undefined && sound !== null) request.sound = sound === true
@@ -1622,6 +1629,10 @@ Item {
     ? pendingNotificationsOn === 0 : !notificationsEnabled
   function toggleNotificationsMuted() {
     return setNotificationsOn(notificationsMuted)
+  }
+  function contentLevel(notifications) {
+    var level = notifications ? notifications.content : ""
+    return ["sender", "preview"].indexOf(level) >= 0 ? level : "generic"
   }
   function setNotificationsOn(on) {
     var next = on === true
@@ -1694,6 +1705,13 @@ Item {
   // Paths the setup needs that belong to something else; it never touches
   // them, and waits until they are moved away.
   readonly property var setupConflicts: Array.isArray(setupState.conflicts) ? setupState.conflicts : []
+  // The Apps launcher is optional: someone else's entry of the same name
+  // ("foreign") or an Apps folder that cannot be written ("unavailable") is
+  // reported here, never a conflict. A managed install has none ("managed").
+  readonly property string launcherState: setupState.launcher && typeof setupState.launcher.state === "string"
+    ? setupState.launcher.state : ""
+  readonly property string launcherPath: setupState.launcher && typeof setupState.launcher.path === "string"
+    ? setupState.launcher.path : ""
   // Consent already given (or an install by the old script) is applied without
   // asking again; replacing the original OmaWhatsApp always asks.
   readonly property bool setupAutomatic: (setupState.consented === true
@@ -2119,6 +2137,7 @@ Item {
         if (!root.notificationToggleInFlight)
           root.notificationsEnabled = !!notifications && notifications.enabled === true
         root.notificationsPreview = !notifications || notifications.preview !== false
+        root.notificationsContent = root.contentLevel(notifications)
         root.notificationsSound = !notifications || notifications.sound !== false
         root.notifyAvailable = payload.notify_available !== false
         root.accounts = Array.isArray(payload.accounts) ? payload.accounts : []
@@ -2293,6 +2312,7 @@ Item {
       if (finishedKind === "notify-mode" && payload.notifications) {
         root.notificationsEnabled = payload.notifications.enabled === true
         root.notificationsPreview = payload.notifications.preview !== false
+        root.notificationsContent = root.contentLevel(payload.notifications)
         root.notificationsSound = payload.notifications.sound !== false
       }
       if (finishedKind !== "sync-mode" || accountIsCurrent)

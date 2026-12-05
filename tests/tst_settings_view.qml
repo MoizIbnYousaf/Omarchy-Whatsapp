@@ -32,6 +32,7 @@ TestCase {
       property bool autoDownloadMedia: true
       property bool notificationsEnabled: true
       property bool notificationsPreview: true
+      property string notificationsContent: "generic"
       property bool notificationsSound: true
       property bool notifyAvailable: true
       property bool showUnreadCount: true
@@ -57,8 +58,10 @@ TestCase {
       function record(name, args) { calls = calls.concat([{ name: name, args: args }]) }
       function setPreference(key, value, account) {
         record("setPreference", account === undefined ? [key, value] : [key, value, account]); return true }
-      function setNotifications(enabled, preview, sound) {
-        record("setNotifications", [enabled, preview, sound === undefined ? null : sound]); return true }
+      function setNotifications(enabled, preview, sound, content, confirmed) {
+        var args = [enabled, preview, sound === undefined ? null : sound]
+        if (content !== undefined) args.push(content, confirmed === true)
+        record("setNotifications", args); return true }
       function setAutoDownloadMedia(enabled) { record("setAutoDownloadMedia", [enabled]); return true }
       function setOnline(online, account) {
         record("setOnline", account === undefined ? [online] : [online, account]); return true }
@@ -72,6 +75,8 @@ TestCase {
       function removeFromComputer() { record("removeFromComputer", []); return true }
       function removePlugin() { record("removePlugin", []); return true }
       property bool startAtLogin: true
+      property string launcherState: "ok"
+      property string launcherPath: "/synthetic/applications/io.github.moizibnyousaf.omawhatsapp.desktop"
       function quitApp() { record("quitApp", []); return true }
       property int aboutRequests: 0
       function refreshAbout() { aboutRequests += 1; return true }
@@ -86,6 +91,8 @@ TestCase {
       property int composerMaxLines: 6
       property int quits: 0
       function quitApp() { quits += 1; return true }
+      property var shortcutOverrides: ({})
+      function shortcutSequences(id) { return shortcutOverrides[id] || [] }
     }
   }
 
@@ -117,7 +124,7 @@ TestCase {
     var list = findChild(h.view, "settingsSections")
     verify(list.activeFocus)
     keyClick(Qt.Key_J)
-    keyClick(Qt.Key_L, Qt.ControlModifier)
+    keyClick(Qt.Key_L)
     compare(h.view.current, "notifications")
     var toggle = findChild(h.view, "setting-notify")
     verify(toggle.activeFocus)
@@ -125,8 +132,8 @@ TestCase {
     compare(last(h.service).name, "setNotifications")
     keyClick(Qt.Key_J)
     h.service.notificationsSound = false
-    verify(findChild(h.view, "setting-notify_reply").activeFocus, "a settings refresh keeps keyboard focus")
-    keyClick(Qt.Key_K, Qt.ControlModifier)
+    verify(findChild(h.view, "settingChoice-notify_content-generic").activeFocus, "a settings refresh keeps keyboard focus")
+    keyClick(Qt.Key_Up)
     verify(toggle.activeFocus)
     keyClick(Qt.Key_H)
     verify(list.activeFocus)
@@ -156,8 +163,155 @@ TestCase {
     editor.forceActiveFocus()
     for (var key of [Qt.Key_H, Qt.Key_J, Qt.Key_K, Qt.Key_L]) keyClick(key)
     compare(editor.text, "hjkl")
-    keyClick(Qt.Key_H, Qt.ControlModifier)
+    keyClick(Qt.Key_Escape)
     verify(findChild(h.view, "settingsSections").activeFocus)
+  }
+
+  function test_pane_shortcuts_apply_only_when_the_user_assigns_them() {
+    var h = create({ narrow: true })
+    var list = findChild(h.view, "settingsSections")
+    h.view.openSection("accounts")
+    var editor = findChild(h.view, "settingsLinkName")
+    editor.forceActiveFocus()
+    // Unassigned by default: Ctrl+H is not claimed inside Settings.
+    keyClick(Qt.Key_H, Qt.ControlModifier)
+    verify(editor.activeFocus)
+    verify(!list.activeFocus)
+    h.app.shortcutOverrides = { panePrevious: ["Ctrl+H"], paneNext: ["Alt+Right"] }
+    keyClick(Qt.Key_H, Qt.ControlModifier)
+    verify(list.activeFocus, "a user's binding is honoured")
+    keyClick(Qt.Key_Right, Qt.AltModifier)
+    compare(h.view.current, "accounts")
+    verify(!list.activeFocus)
+  }
+
+  function test_arrows_move_between_choice_chips_before_leaving_the_row() {
+    var h = create()
+    h.view.openSection("notifications")
+    wait(0)
+    var five = findChild(h.view, "settingChoice-dropdown_rows-5")
+    var seven = findChild(h.view, "settingChoice-dropdown_rows-7")
+    var nine = findChild(h.view, "settingChoice-dropdown_rows-9")
+    verify(five !== null && seven !== null && nine !== null)
+    five.forceActiveFocus()
+    keyClick(Qt.Key_Right)
+    verify(seven.activeFocus)
+    keyClick(Qt.Key_Right)
+    verify(nine.activeFocus)
+    keyClick(Qt.Key_Left)
+    verify(seven.activeFocus)
+    keyClick(Qt.Key_Left)
+    verify(five.activeFocus)
+    keyClick(Qt.Key_Left)
+    verify(findChild(h.view, "settingsSections").activeFocus, "Left at the first chip returns to the sections")
+    compare(h.service.calls.length, 0, "moving between chips chooses nothing")
+  }
+
+  function test_someone_elses_launcher_is_explained_not_blocking() {
+    var h = create()
+    var notes = function() {
+      return h.view.rowsFor("sync").filter(function(row) {
+        return row.kind === "note" && String(row.text).indexOf("Apps menu entry") >= 0 })
+    }
+    compare(notes().length, 0)
+    h.service.launcherState = "foreign"
+    compare(notes().length, 1)
+    verify(notes()[0].text.indexOf(h.service.launcherPath) >= 0)
+    h.service.launcherState = "unavailable"
+    compare(notes().length, 1)
+    verify(notes()[0].text.indexOf("cannot be written") >= 0)
+  }
+
+  // The confirmation rows come and go under the keyboard. Focus must follow
+  // them and stay in Settings, so J/K, Escape and Enter keep working.
+  function test_popup_content_confirmation_keeps_keyboard_focus() {
+    var h = create()
+    h.view.visible = false
+    h.view.visible = true
+    h.view.openSection("notifications")
+    var win = h.view.Window.window
+    var inside = function() { return h.view.containsItem(h.view, win.activeFocusItem) }
+    var sender = findChild(h.view, "settingChoice-notify_content-sender")
+    sender.forceActiveFocus()
+    var countBefore = h.view.rowsFor("notifications").length
+    keyClick(Qt.Key_Return)
+    compare(h.view.notifyContentConfirming, "sender")
+    compare(h.view.rowsFor("notifications").length, countBefore, "the row count stays put")
+    tryVerify(function() {
+      var confirm = findChild(h.view, "setting-notify_content_confirm")
+      return confirm !== null && confirm.activeFocus
+    }, 1000, "the new confirmation takes keyboard focus")
+    // J and K still move between the page's controls.
+    keyClick(Qt.Key_J)
+    verify(findChild(h.view, "setting-notify_content_cancel").activeFocus)
+    keyClick(Qt.Key_Space)
+    compare(h.view.notifyContentConfirming, "")
+    compare(h.service.calls.length, 0)
+    tryVerify(function() { return findChild(h.view, "settingChoice-notify_content-generic").activeFocus },
+      1000, "Cancel returns focus to the current level")
+    compare(findChild(h.view, "setting-notify_content_cancel"), null)
+    // Again with Enter on the chip, then Show previews from the keyboard.
+    keyClick(Qt.Key_Right)
+    keyClick(Qt.Key_Right)
+    verify(findChild(h.view, "settingChoice-notify_content-preview").activeFocus)
+    keyClick(Qt.Key_Return)
+    tryVerify(function() {
+      var confirm = findChild(h.view, "setting-notify_content_confirm")
+      return confirm !== null && confirm.activeFocus
+    }, 1000)
+    keyClick(Qt.Key_Space)
+    compare(last(h.service).args, [null, null, null, "preview", true])
+    tryVerify(function() { return findChild(h.view, "settingChoice-notify_content-preview").activeFocus },
+      1000, "Show previews returns focus to the chosen level")
+    verify(inside())
+    // Escape still leaves the page, then closes Settings.
+    var closed = 0
+    h.view.closeRequested.connect(function() { closed += 1 })
+    keyClick(Qt.Key_Escape)
+    verify(findChild(h.view, "settingsSections").activeFocus)
+    keyClick(Qt.Key_Escape)
+    compare(closed, 1)
+  }
+
+  function test_popup_content_asks_before_showing_more_and_lowers_at_once() {
+    var h = create()
+    h.view.openSection("notifications")
+    wait(0)
+    var notify = function() {
+      return h.view.rowsFor("notifications").filter(function(row) { return row.key === "notify" })[0]
+    }
+    verify(notify().subtitle.indexOf("hide chat names") >= 0)
+    var sender = findChild(h.view, "settingChoice-notify_content-sender")
+    verify(sender !== null)
+    sender.chosenByUser()
+    compare(JSON.stringify(h.service.calls), "[]", "showing more never writes without a yes")
+    compare(h.view.notifyContentConfirming, "sender")
+    wait(0)
+    var cancel = findChild(h.view, "setting-notify_content_cancel")
+    verify(cancel !== null)
+    cancel.clicked()
+    compare(h.view.notifyContentConfirming, "")
+    compare(h.service.calls.length, 0)
+    findChild(h.view, "settingChoice-notify_content-preview").chosenByUser()
+    wait(0)
+    var confirm = findChild(h.view, "setting-notify_content_confirm")
+    compare(confirm.text, "Show previews")
+    confirm.clicked()
+    compare(last(h.service).name, "setNotifications")
+    compare(last(h.service).args, [null, null, null, "preview", true])
+    h.service.notificationsContent = "preview"
+    verify(notify().subtitle.indexOf("start of the message") >= 0)
+    // Lowering applies at once, with no confirmation.
+    findChild(h.view, "settingChoice-notify_content-generic").chosenByUser()
+    compare(last(h.service).args, [null, null, null, "generic", false])
+    compare(h.view.notifyContentConfirming, "")
+    // Leaving the section drops a pending confirmation.
+    findChild(h.view, "settingChoice-notify_content-sender").chosenByUser()
+    h.service.notificationsContent = "generic"
+    findChild(h.view, "settingChoice-notify_content-sender").chosenByUser()
+    compare(h.view.notifyContentConfirming, "sender")
+    h.view.openSection("chats")
+    compare(h.view.notifyContentConfirming, "")
   }
 
   function test_sections_cover_every_area() {
@@ -315,6 +469,20 @@ TestCase {
     h.view.openSection("media")
     verify(!sections.visible)
     verify(page.visible)
+  }
+
+  function test_start_at_login_names_the_apps_menu_only_when_it_has_the_entry() {
+    var h = create()
+    h.service.startAtLogin = false
+    var subtitle = function() {
+      return h.view.rowsFor("sync").filter(function(row) { return row.key === "start_at_login" })[0].subtitle
+    }
+    verify(subtitle().indexOf("Apps menu") >= 0)
+    for (var state of ["managed", "foreign", "unavailable", "missing", ""]) {
+      h.service.launcherState = state
+      compare(subtitle().indexOf("Apps menu"), -1, state)
+      verify(subtitle().indexOf("the bar or with Super+Shift+W") >= 0, state)
+    }
   }
 
   function test_quit_lives_with_sync_and_goes_through_the_app() {
