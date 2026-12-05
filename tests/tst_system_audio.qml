@@ -11,8 +11,12 @@ TestCase {
 
   // A device id is a byte array, which reaches JavaScript as an
   // ArrayBuffer: === compares references and compare() sees two empty
-  // objects. Compare the bytes.
+  // objects. Compare the bytes. A machine with no audio device (CI) has
+  // null devices whose id is an empty ArrayBuffer, and the QML engine throws
+  // on a typed array over an empty buffer, so give those an empty key.
   function key(device) {
+    if (!device || !device.id || device.id.byteLength === 0)
+      return ""
     return Array.prototype.join.call(new Uint8Array(device.id), ",")
   }
 
