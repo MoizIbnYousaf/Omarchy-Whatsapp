@@ -1093,7 +1093,9 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(calls["actions"], ["default", "Open chat"])
         self.assertEqual(self.backend._notify_ids().get("\nteam@g.us"), 91)
         self.assertEqual(len(opened), 1)
-        self.assertNotIn("hi", " ".join(opened[0]))
+        # Only what follows the program: a random temporary folder may spell "hi".
+        self.assertNotIn("hi", " ".join(opened[0][1:]))
+        self.assertNotIn("team@g.us", " ".join(opened[0]))
 
     def test_do_not_disturb_sends_the_generic_popup_that_history_keeps(self) -> None:
         # Omarchy drops a transient popup it holds back under do not disturb;
