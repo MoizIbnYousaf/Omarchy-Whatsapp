@@ -31,7 +31,9 @@ def private_directory(path):
 def trusted_path(path):
     """Whether no other user could have changed `path`: it, and every folder above it, belongs to
     root or to us, and none is writable by others (a sticky folder like /tmp aside, whose entries
-    are checked in turn), nor by a group other than ours."""
+    are checked in turn), nor by a group other than ours. A link's own mode bits mean nothing on
+    Linux (they always read 0777, as /usr/sbin -> bin does on Arch): only its owner and the folder
+    holding it can change it, and both are checked."""
     groups = {0, os.getgid(), *os.getgroups()}
     current = Path(path)
     while True:
@@ -41,6 +43,11 @@ def trusted_path(path):
             return False
         if info.st_uid not in (0, os.getuid()):
             return False
+        if stat.S_ISLNK(info.st_mode):
+            if current.parent == current:
+                return True
+            current = current.parent
+            continue
         sticky = stat.S_ISDIR(info.st_mode) and info.st_mode & stat.S_ISVTX
         if info.st_mode & stat.S_IWOTH and not sticky:
             return False

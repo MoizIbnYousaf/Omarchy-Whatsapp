@@ -131,6 +131,16 @@ class SetupTests(unittest.TestCase):
         with mock.patch.object(module.shutil, "which", return_value=str(link)):
             with self.assertRaises(RuntimeError):
                 module.trusted_program("node")
+        # A link's own mode bits always read 0777 and mean nothing: a trusted link to a trusted
+        # node is run, as /usr/sbin/node is through Arch's /usr/sbin -> bin.
+        (mine / "sbin").symlink_to("bin")
+        (mine / "bin").mkdir(mode=0o700)
+        (mine / "bin" / "node").write_text("#!/bin/sh\n")
+        (mine / "bin" / "node").chmod(0o700)
+        (mine / "alias").symlink_to(mine / "node")
+        for found in (mine / "sbin" / "node", mine / "alias"):
+            with mock.patch.object(module.shutil, "which", return_value=str(found)):
+                self.assertEqual(module.trusted_program("node"), str(found))
         (mine / "node").chmod(0o722)
         self.assertFalse(module.trusted_path(mine / "node"))
         shared.chmod(0o700)
