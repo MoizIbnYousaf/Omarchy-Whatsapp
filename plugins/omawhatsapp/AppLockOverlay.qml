@@ -104,7 +104,6 @@ Popup {
         password: true
         enabled: overlay.retryAfter === 0
         placeholderText: overlay.retryAfter > 0 ? "Try again in " + overlay.retryAfter + " s" : "PIN"
-        horizontalAlignment: TextInput.AlignHCenter
         foreground: overlay.foreground
         accent: overlay.accent
         font.family: overlay.fontFamily
