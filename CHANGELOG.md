@@ -1,20 +1,119 @@
 # Changelog
 
-## 0.22.0 — App lock
+## 0.22.0 — The terminal client and app lock
 
-- App lock: Settings → Reading → App lock asks for a PIN or passcode (4 to 64
-  characters) before the full app or the bar dropdown shows a chat. It covers
-  open dialogs and the media viewer too, turns their shortcuts off, keeps
-  popups to "New message" whatever the content level, and holds back
-  automatic reading, receipts and online presence until unlocked. A popup
-  clicked while locked opens the lock first and its chat after. It locks when
-  the shell starts, after 1 minute, 15 minutes or an hour without use (or as
-  soon as you close it), and from Lock now. The helper keeps a salted scrypt
-  verifier in its owner-only state, never in `preferences.json`, checks every
-  PIN itself and throttles wrong guesses with a wait that survives a restart.
-  It is a privacy screen, not encryption: the helper, MCP server, agent skill
-  and the local mirror stay readable to anyone using your session. Thanks to
-  @sohumvenkatadri7 for the feature and the first version in #35.
+OmaWhatsApp now has two front ends. Beside the Quickshell app there is a
+terminal client that draws the same app, screen for screen, and an optional
+app lock covers both. One install, one helper and one safety model serve them.
+
+### Terminal client
+
+- New: `omawhatsapp tui` opens your chats in the terminal. It is built on
+  [vercel-labs/tui](https://github.com/vercel-labs/tui), runs on Node.js 24,
+  and uses the same helper, linked accounts, local history, shortcuts,
+  signatures and guarded transport as the desktop app; it creates no second
+  WhatsApp session. `omawhatsapp tui --setup` installs its locked npm
+  dependencies with `npm ci --ignore-scripts` into a private cache, an
+  ordinary launch never installs anything, and `--demo` runs it on synthetic
+  chats only. Guide: [docs/TERMINAL.md](docs/TERMINAL.md).
+- The native app's layout at every size from 40×12 to 240×70: one pane with
+  `‹` back below 80 columns, the chat list and conversation from 80, the
+  details as a side sheet from 112 and beside the chat from 160. Below 40×12
+  it says how much larger the terminal must be. Menus open beside the control
+  that opened them, or as bottom sheets on a small screen.
+- Liquid Glass: menus, sheets, dialogs, toasts and the find band are frosted
+  and tinted by what lies under them; content stays solid. Colours come from
+  the native app's formulas over the Omarchy palette, or the terminal's own
+  where it differs. Motion runs on frame time and stops with
+  `OMAWHATSAPP_REDUCE_MOTION=1`.
+- The native anatomy: the chat list with views, account chips and two-row
+  entries; rounded bubbles with reply cards and reaction capsules; cards for
+  polls, documents, locations, contacts, voice notes and albums; `Not sent`
+  with `Retry`, which never resends by itself; the details panel with Mute,
+  Pin, Unread, Search and Export, media counts, starred messages and members;
+  and settings in the native order.
+- Pictures: photos, albums, stickers, video posters and contact pictures draw
+  with Kitty graphics (Unicode placeholders, so they scroll and clip like
+  text) on kitty and Ghostty, as dithered half blocks on other true-colour
+  terminals, and as text cards elsewhere, with a full-screen viewer.
+  `--graphics-check` shows what a terminal gets; Settings → Media → Image
+  previews turns them off.
+- Every chat opens at its newest message with the composer ready; a flick
+  still coasting in the previous chat does not scroll the next one, and a
+  resize keeps a scrolled conversation on the message it showed.
+- Keys: F1 lists and rebinds the 50 shared shortcut actions (the change
+  reaches the desktop too, checked against its conflict rules), Ctrl+P runs
+  any command and F6 opens the chat and account actions. Every control is a
+  finger-sized target for mouse and touch, and a double tap cannot send or
+  delete.
+- Long chats stay fast: an older page is laid out on its own, and the
+  50,000-message bench fails if its 99th-percentile frame exceeds 4 ms.
+- `omawhatsapp tui --setup --native` optionally compiles a native binary with
+  scriptc on your machine; it is used only after its self-check reproduces
+  the demo's exact write payloads, and the client keeps running on Node
+  otherwise.
+
+### App lock
+
+- Settings → Reading → App lock asks for a PIN or passcode (4 to 64
+  characters) before the full app, the bar dropdown or the terminal client
+  shows a chat. It is off until you turn it on, and with it off nothing
+  changes. It covers open dialogs and the media viewer too, turns their
+  shortcuts off, keeps popups to "New message" whatever the content level,
+  and holds back automatic reading, receipts and online presence until
+  unlocked. A popup clicked while locked opens the lock first and its chat
+  after. It locks when the shell starts, after 1 minute, 15 minutes or an hour
+  without use (or as soon as you close it), and from Lock now.
+- The helper keeps a salted scrypt verifier in its owner-only state, never in
+  `preferences.json`, checks every PIN itself in constant time and throttles
+  wrong guesses: five tries, then a wait from 30 seconds doubling to an hour,
+  which survives a restart.
+- The terminal client opens covered by a glass lock sheet and reads nothing
+  until the PIN. It locks again on its own idle timeout, on Lock now and
+  within five seconds of the shared lock engaging, forgetting what it had read
+  and every picture. It checks the PIN with the helper's new `app-lock check`
+  action, which shares the throttle and leaves the desktop locked.
+- It is a privacy screen, not encryption: the helper, MCP server, agent skill
+  and the local mirror stay readable to anyone using your session. See
+  [docs/PRIVACY.md](docs/PRIVACY.md#app-lock).
+
+### Security
+
+The terminal client follows the desktop app's safety model, with tests for
+each point:
+
+- Every write needs an explicit review, a second lone Enter. A paste's Enter
+  is always a newline, and the review ignores Enter for its first 300 ms.
+- A failed or uncertain write is never retried. An uncertain one of any kind
+  (send, attachment, voice note, sticker, poll, vote, reaction, edit, delete
+  or chat action) locks that chat until you check it and use `/reviewed`; the
+  lock file is written atomically, owner-only and never through a link.
+- Writes wait as long as the helper's own limits (up to ten 120-second
+  uploads for an album), then stop with `SIGTERM`, so a late partial result
+  still says which attachments went; an abandoned album is never staged again.
+- Private requests reach the helper only over bounded stdin, never argv.
+  Ids from the helper are taken exactly or the row is dropped, and every
+  external string is stripped of control sequences and bidirectional
+  overrides before it is drawn.
+- Pictures are decoded only by the app's isolated, bounded media worker and
+  kept in memory. A real chat's videos and GIFs never reach it, avatars must
+  be files directly in the helper's avatar cache, and Kitty pictures are
+  deleted from the terminal however the client ends.
+- `wl-copy`, `ffmpeg` and `ffplay` run by absolute path from `/usr/bin` with a
+  minimal environment. The launcher runs only a `node` that no other user can
+  change and drops `NODE_OPTIONS` and `NODE_PATH`.
+- `--demo` never calls the real helper, and an AI agent connected through
+  `omawhatsapp tui mcp` works only in the demo, where it can look and move but
+  cannot type, confirm, react, forward or change settings.
+- `scripts/test` runs the terminal client's suite, hostile files through the
+  real media worker and the payload self-check wherever Node.js 24 is
+  installed, and CI runs them on every change in a new `terminal-client` job.
+
+### Credits
+
+- @sohumvenkatadri7 for the app lock and its first version in #35.
+- [vercel-labs/tui](https://github.com/vercel-labs/tui) (Apache-2.0), on which
+  the terminal client is built; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## 0.21.1 — Message yourself
 
