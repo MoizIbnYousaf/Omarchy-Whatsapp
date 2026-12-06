@@ -175,6 +175,34 @@ retain their stricter 256-byte/64-character validation. Failed attachment/text
 reads are reported rather than retried through Qt. Clipboard contents and built
 native modules are never stored in the source repository.
 
+## App lock
+
+Settings → Reading → App lock is a privacy screen. With it on, the full app
+and the bar dropdown cover everything, including open dialogs and the media
+viewer, until the PIN or passcode is entered. While it shows, their keyboard
+shortcuts are off, nothing behind it is marked read or sends a receipt, you
+are not shown online, and every popup is the generic "New message" whatever
+the notification content level. A popup clicked while locked opens the lock
+first and its chat after unlocking. It locks when the shell starts (so it
+survives a restart), after the chosen idle time (1 minute, 15 minutes or an
+hour of not using either surface) or as soon as both are closed, and from
+**Lock now**.
+
+The PIN never enters `preferences.json`, which Settings, the agent skill and
+the MCP server read whole. The helper keeps a salted scrypt verifier in
+`~/.local/state/omawhatsapp/app-lock.json` (mode `0600`, written like the rest
+of its private state), checks every PIN itself with a constant-time compare,
+and throttles wrong guesses: after five, each further one waits 30 seconds,
+doubling up to an hour, and the wait survives a restart. Changing or removing
+the PIN needs the current one. If you forget it, delete that file.
+
+What it does not do: it is not encryption and not a login. It keeps out
+someone glancing at or opening OmaWhatsApp at your unlocked computer. Anyone
+who can use your session can still read the local mirror and its media, run
+the `omawhatsapp` helper command, the MCP server or the agent skill, and
+delete `app-lock.json`. Lock your computer when you step
+away; use disk encryption for data at rest.
+
 ## Media previews
 
 Original image decoders run only in bounded child processes. The shell receives raw pixels. Audio/video previews are regenerated without original metadata in a bounded worker and retained in anonymous memory, never a permanent decoded cache. Oversized or invalid previews fail closed. Originals remain unchanged. See [media security](MEDIA-SECURITY.md) for limits and scope.

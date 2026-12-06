@@ -53,10 +53,14 @@ chat sends no sender receipt by default. A separate per-account opt-in
 requests receipts with wacli 0.19.0+; WhatsApp privacy settings still apply. Screenshots and tests use synthetic demo data
 only. See [privacy](docs/PRIVACY.md).
 
-**App lock.** Set a local App Lock PIN under
-Settings → Reading & privacy (stored as a salted PBKDF2-SHA256 hash in
-`preferences.json`, auto-locking when the window closes, with a **Lock**
-button for immediate locking).
+**App lock.** Settings → Reading → App lock asks for a PIN or passcode
+before the full app or the bar dropdown shows a chat, and keeps popups to
+"New message" while locked. It locks when the shell starts, after the idle
+time you choose or as soon as you close it, and from **Lock now**. It is a
+privacy screen against someone at your unlocked computer, not encryption: the
+helper command, the MCP server, the agent skill and the local message mirror
+stay readable to anyone using your session.
+[What it covers](docs/PRIVACY.md#app-lock).
 
 **Ready for your agent.** An agent skill and an MCP server with 46 tools let
 Claude Code and other agents read and act on WhatsApp for you. Tools that

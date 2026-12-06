@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.22.0 — App lock
+
+- App lock: Settings → Reading → App lock asks for a PIN or passcode (4 to 64
+  characters) before the full app or the bar dropdown shows a chat. It covers
+  open dialogs and the media viewer too, turns their shortcuts off, keeps
+  popups to "New message" whatever the content level, and holds back
+  automatic reading, receipts and online presence until unlocked. A popup
+  clicked while locked opens the lock first and its chat after. It locks when
+  the shell starts, after 1 minute, 15 minutes or an hour without use (or as
+  soon as you close it), and from Lock now. The helper keeps a salted scrypt
+  verifier in its owner-only state, never in `preferences.json`, checks every
+  PIN itself and throttles wrong guesses with a wait that survives a restart.
+  It is a privacy screen, not encryption: the helper, MCP server, agent skill
+  and the local mirror stay readable to anyone using your session. Thanks to
+  @sohumvenkatadri7 for the feature and the first version in #35.
+
 ## 0.21.1 — Message yourself
 
 - Fixed: sending to your own chat ("Message yourself") failed with "Private
