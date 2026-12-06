@@ -69,6 +69,38 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           ./scripts/test
 
+  terminal-client:
+    runs-on: ubuntu-latest
+    container: archlinux:base
+    steps:
+      - name: Install Node.js and the media worker's build prerequisites
+        run: >-
+          pacman -Syu --noconfirm
+          bash gcc git nodejs npm pkgconf python qt6-declarative qt6-imageformats kimageformats
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install the locked terminal dependencies (no lifecycle scripts)
+        run: |
+          node --version
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          python3 scripts/omawhatsapp-tui --setup --dev
+
+      - name: Type checks and synthetic tests, with hostile files through the real media worker
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          imports=$(./scripts/build-inputs)
+          OMAWHATSAPP_MEDIA_WORKER_IMPORTS="$imports" python3 scripts/omawhatsapp-tui --test
+
+      - name: Self-check (the demo's exact write payloads, as a native build must pass)
+        run: |
+          result=$(python3 scripts/omawhatsapp-tui --self-check 2>&1 | tail -n 1)
+          echo "$result"
+          test "$result" = "self-check ok"
+
   private-transport:
     runs-on: ubuntu-latest
     container: archlinux:base
