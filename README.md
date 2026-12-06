@@ -17,7 +17,7 @@ local mirror kept by [`wacli`](https://github.com/openclaw/wacli) and follow
 your Omarchy theme. No Electron, no browser wrapper and no server of its own:
 messages go only to WhatsApp.
 
-<!-- tui-screenshot: tui-side-by-side -->
+![The desktop app and the terminal client side by side, showing the same demo chats](docs/screenshots/tui-side-by-side.png)
 
 ## Two ways to use it
 
@@ -172,8 +172,16 @@ stays solid. It reads your Omarchy theme, or the terminal's own palette where
 that differs, and every chat opens at its newest message with the composer
 ready.
 
-<!-- tui-screenshot: tui-chats -->
-<!-- tui-screenshot: tui-conversation -->
+| Chats, conversation and details | Pictures drawn with Kitty graphics |
+|---|---|
+| ![Wide terminal layout: chat list, a group conversation with a poll and a voice note, and Group info beside it](docs/screenshots/tui-chats.png) | ![A group conversation opened at its newest message, with a photo album drawn in the terminal](docs/screenshots/tui-conversation.png) |
+
+| Glass action sheet | Full-screen viewer |
+|---|---|
+| ![The message action sheet floating over a frosted veil](docs/screenshots/tui-glass-menu.png) | ![A photo in the terminal's full-screen viewer](docs/screenshots/tui-viewer.png) |
+
+These screenshots use the built-in demo (`omawhatsapp tui --demo`) in
+Ghostty; no real conversation appears in them.
 
 ### Install and launch
 
@@ -196,6 +204,15 @@ plugin's own copy:
 
 ### Every size
 
+<table>
+  <tr>
+    <td width="34%"><img src="docs/screenshots/tui-phone.png" alt="The one-pane phone layout: a group conversation with photos and the composer"></td>
+    <td><strong>Fits any size.</strong> From a phone-sized 40×12 to an
+    ultrawide 240×70, the layout changes in tiers as the native app's does, and a
+    terminal that is too small says how much larger it must be.</td>
+  </tr>
+</table>
+
 | Columns | Layout |
 |---|---|
 | 40–79 | One pane: the list, or the chat with `‹` back |
@@ -208,8 +225,6 @@ the control that opened them on larger screens and as bottom sheets on a
 small one. Every control is a finger-sized target for mouse and touch, and a
 second tap that lands on a dialog the first one just opened is ignored.
 
-<!-- tui-screenshot: tui-phone -->
-<!-- tui-screenshot: tui-glass-menu -->
 
 ### Keys
 
@@ -239,8 +254,6 @@ and kept in memory only, and a real chat's videos and GIFs never reach it.
 Kitty pictures are deleted from the terminal when pictures are turned off,
 before an account-link handoff, and however the client ends.
 `omawhatsapp tui --graphics-check` shows what your terminal gets.
-
-<!-- tui-screenshot: tui-viewer -->
 
 ### App lock
 

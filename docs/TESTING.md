@@ -196,6 +196,10 @@ to each layout, then saves `grabImage`. Demo chats are shown with initials,
 since the photo mask needs a GPU that offscreen rendering lacks. Every image
 comes from the repository's demo data.
 
+The terminal client's `tui-*.png` screenshots come from `omawhatsapp tui
+--demo` in Ghostty, inside a private headless Sway session that runs nothing
+else; the desktop half of `tui-side-by-side.png` is `app.png`.
+
 ## Agent server
 
 `tests/test_mcp.py` drives the MCP server three ways. Protocol tests cover the
