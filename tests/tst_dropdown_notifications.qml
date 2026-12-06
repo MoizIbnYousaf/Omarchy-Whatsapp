@@ -57,6 +57,17 @@ TestCase {
         savedMedia = { target: target, item: item, path: path, owner: owner }
         return saveAccepts
       }
+      // The app lock, shared with the full app through the one Service.
+      property bool appLockEnabled: false
+      property bool appLocked: false
+      property bool appLockBusy: false
+      property bool appLockCovering: false
+      property string appLockError: ""
+      property int appLockRetryAfter: 0
+      property int lockActivity: 0
+      property var verifiedPins: []
+      function noteAppLockActivity() { lockActivity += 1 }
+      function verifyAppLock(pin) { verifiedPins = verifiedPins.concat([pin]); return true }
     }
   }
 
@@ -409,5 +420,36 @@ TestCase {
     compare(service.savedMedia.owner, "dropdown")
     compare(dropdown.saveConfirmOpen, false)
     dropdown.close()
+  }
+
+  function test_the_app_lock_covers_the_dropdown_too() {
+    var service = createTemporaryObject(serviceStub, testCase)
+    service.chats = [{ account: "", jid: "synthetic@s.whatsapp.net", name: "Synthetic",
+      kind: "dm", unread: 2, preview: "Synthetic private preview", timestamp: 1 }]
+    var dropdown = createTemporaryObject(dropdownComponent, testCase,
+      { demoMode: false, service: service })
+    dropdown.toggle()
+    var overlay = findChild(dropdown, "dropdownAppLockOverlay")
+    verify(overlay !== null)
+    verify(!overlay.opened, "no lock, no cover")
+    service.appLockEnabled = true
+    service.appLocked = true
+    service.appLockCovering = true
+    tryCompare(overlay, "opened", true)
+    verify(dropdown.appLockShown)
+    compare(overlay.parent, overlay.target, "it sits over the dropdown's whole content")
+    compare(overlay.width, overlay.target.width)
+    compare(overlay.height, overlay.target.height)
+    var pin = findChild(dropdown, "appLockPin")
+    tryVerify(function() { return pin.activeFocus }, 1000)
+    keyClick(Qt.Key_1); keyClick(Qt.Key_3); keyClick(Qt.Key_5); keyClick(Qt.Key_7)
+    keyClick(Qt.Key_Return)
+    compare(service.verifiedPins, ["1357"], "the PIN goes to the Service, which asks the helper")
+    compare(dropdown.viewMode, "chats", "keys never reach the list behind")
+    keyClick(Qt.Key_Escape)
+    compare(dropdown.opened, false, "Escape still closes the dropdown")
+    service.appLocked = false
+    service.appLockCovering = false
+    tryCompare(overlay, "opened", false)
   }
 }

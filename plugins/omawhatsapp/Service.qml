@@ -46,13 +46,20 @@ Item {
   property string railDensity: "comfortable"
   property int railWidth: 0
   property bool autoDownloadMedia: true
+  // The app lock: a privacy screen over the full app and the bar dropdown.
+  // The helper keeps the verifier and checks every PIN; this only mirrors its
+  // answer. Until the first status says whether the lock is on, both surfaces
+  // stay covered, so a lock that survives a restart never shows a chat first.
   property bool appLockEnabled: false
-  property bool appLockBusy: false
+  property bool appLockKnown: false
   property bool appLocked: false
+  property bool appLockBusy: false
   property string appLockError: ""
+  property int appLockRetryAfter: 0
+  // Minutes without use before it locks; 0 locks as soon as both close.
   property int appLockTimeout: 15
+  readonly property bool appLockCovering: !appLockKnown || appLocked
   property var about: ({})
-  signal appLockVerified(bool ok, string error)
   signal appLockUpdated(bool enabled, string error)
   property bool aboutLoading: false
   // New chat: people this account's mirror knows, and WhatsApp's answer for a
@@ -75,7 +82,7 @@ Item {
   property int presenceNow: Math.floor(Date.now() / 1000)
   property string presenceAccount: ""
   readonly property bool presenceActive: showOnline && presenceSupported && ready && !closed
-    && !offlineMode && presenceFocusOwners.length > 0
+    && !offlineMode && presenceFocusOwners.length > 0 && !appLockCovering
   function storeForAccount(account) {
     var name = String(account || "")
     for (var i = 0; i < accounts.length; i++)
@@ -462,7 +469,10 @@ Item {
   // count: reading, badge clearing and popup suppression need the chat seen.
   property bool appConversationVisible: false
   property bool dropdownConversationVisible: false
-  readonly property bool conversationOnScreen: appConversationVisible || dropdownConversationVisible
+  // A conversation behind the app lock is not being read: no automatic
+  // reading, receipts, badge clearing or popup suppression until unlocked.
+  readonly property bool conversationOnScreen: (appConversationVisible || dropdownConversationVisible)
+    && !appLockCovering
   readonly property bool multiAccount: AccountModel.isMultiAccount(accounts)
   readonly property var storeDirectories:
     AccountModel.storeDirectories(accounts, storeDirectory)
@@ -1840,6 +1850,7 @@ Item {
     root.railWidth = Math.max(0, Math.min(640, Number(payload.rail_width || 0)))
     var timeout = Number(payload.app_lock_timeout)
     root.appLockTimeout = [0, 1, 15, 60].indexOf(timeout) >= 0 ? timeout : 15
+    root.applyAppLock(payload)
   }
 
   // Replying shows you read the chat, so it clears the unread count the way
@@ -2110,6 +2121,9 @@ Item {
         root.wacliInstalled = !(payload && payload.installed === false)
         root.wacliTooOld = !!payload && payload.wacli_too_old === true
         root.wacliVersion = payload && payload.wacli_version ? String(payload.wacli_version) : ""
+        // No chats load without a working helper either; uncover so the
+        // onboarding and the error stay readable.
+        root.appLockKnown = true
         if (applies) {
           root.statusReady = false
           root.ready = false
@@ -2161,10 +2175,6 @@ Item {
         root.timeFormat = ["auto", "12h", "24h"].indexOf(payload.time_format) >= 0
           ? payload.time_format : "auto"
         root.applyInterfacePreferences(payload, requestedShortcutsGeneration === root.shortcutsGeneration)
-        var hadLock = root.appLockEnabled
-        root.appLockEnabled = payload.app_lock_enabled === true
-        if (!root.appLockEnabled) root.appLocked = false
-        else if (!hadLock) root.appLocked = true
         root.ready = readiness.accountReady
         if (root.ready) root.errorText = root.helperOutdated ? root.helperOutdatedText : ""
         root.maybeSendAutomaticReceipt()
@@ -2608,74 +2618,95 @@ Item {
         ? payload.time_format : "auto"
       root.shortcutsGeneration += 1
       root.applyInterfacePreferences(payload)
-      if (payload.app_lock_enabled !== undefined)
-        root.appLockEnabled = payload.app_lock_enabled === true
       root.errorText = ""
       root.settingsCompleted()
       root.refreshStatus()
     }
   }
 
-  function lockApp() {
-    if (root.appLockEnabled) {
-      root.appLockError = ""
-      root.appLocked = true
+  // Applies the helper's view of the lock from a status or settings answer.
+  // The first answer after start locks an enabled lock, so it survives a
+  // restart; the helper saying "locked" later (another client engaged it)
+  // locks here too. Unlocking only ever follows a verified PIN.
+  function applyAppLock(payload) {
+    if (!payload || payload.app_lock_enabled === undefined) return
+    var first = !root.appLockKnown
+    root.appLockEnabled = payload.app_lock_enabled === true
+    root.appLockRetryAfter = Math.max(0, Math.min(3600, Number(payload.app_lock_retry_after || 0)))
+    root.appLockKnown = true
+    if (!root.appLockEnabled) {
+      root.appLocked = false
+      return
     }
+    if (first || payload.app_lock_locked === true) root.lockApp(payload.app_lock_locked === true)
   }
 
+  // Engages the lock here and in the helper, which then keeps popups generic.
+  function lockApp(helperKnows) {
+    if (!root.appLockEnabled) return false
+    root.appLocked = true
+    root.appLockError = ""
+    if (helperKnows !== true) root.runAppLock({ action: "lock" })
+    return true
+  }
+
+  // Any use of either surface restarts the countdown to the automatic lock.
   function noteAppLockActivity() {
     if (appLockInactivityTimer.running) appLockInactivityTimer.restart()
   }
-
   onAppLockTimeoutChanged: noteAppLockActivity()
+  onWindowOpenChanged: {
+    if (!windowOpen && appLockEnabled && appLockTimeout === 0) lockApp()
+    else noteAppLockActivity()
+  }
 
   Timer {
     id: appLockInactivityTimer
     objectName: "appLockInactivityTimer"
     interval: Math.max(1000, root.appLockTimeout * 60 * 1000)
-    running: root.appLockEnabled && !root.appLocked && root.appLockTimeout > 0 && !root.appLockBusy
+    // A voice note being recorded is use, however quiet the pointer is.
+    running: root.appLockEnabled && !root.appLocked && root.appLockTimeout > 0
+      && !root.appLockBusy && root.voiceState !== "recording"
     repeat: false
     onTriggered: root.lockApp()
   }
 
-  function verifyAppLock(pin) {
-    if (appLockProcess.running) return false
-    root.appLockBusy = true
-    root.appLockError = ""
-    appLockProcess.mode = "verify"
-    appLockProcess.payload = JSON.stringify({ action: "verify", pin: String(pin || "") })
+  // The helper's wait after too many wrong PINs, counted down for the lock screen.
+  Timer {
+    interval: 1000
+    repeat: true
+    running: root.appLockRetryAfter > 0
+    onTriggered: root.appLockRetryAfter = Math.max(0, root.appLockRetryAfter - 1)
+  }
+
+  property var appLockQueue: []
+  function runAppLock(request) {
+    if (appLockProcess.running) {
+      // Only an engage waits; a PIN typed while another check runs is dropped.
+      if (request.action !== "lock") return false
+      root.appLockQueue = [request]
+      return true
+    }
+    root.appLockBusy = request.action !== "lock"
+    if (root.appLockBusy) root.appLockError = ""
+    appLockProcess.mode = request.action
+    appLockProcess.payload = JSON.stringify(request)
     appLockProcess.stdinEnabled = true
     appLockProcess.running = true
     return true
+  }
+
+  function verifyAppLock(pin) {
+    if (!root.appLockEnabled || root.appLockRetryAfter > 0) return false
+    return runAppLock({ action: "verify", pin: String(pin || "") })
   }
 
   function setAppLock(pin, currentPin) {
-    if (appLockProcess.running) return false
-    root.appLockBusy = true
-    root.appLockError = ""
-    appLockProcess.mode = "set"
-    appLockProcess.payload = JSON.stringify({
-      action: "set",
-      pin: String(pin || ""),
-      current_pin: String(currentPin || "")
-    })
-    appLockProcess.stdinEnabled = true
-    appLockProcess.running = true
-    return true
+    return runAppLock({ action: "set", pin: String(pin || ""), current_pin: String(currentPin || "") })
   }
 
   function clearAppLock(currentPin) {
-    if (appLockProcess.running) return false
-    root.appLockBusy = true
-    root.appLockError = ""
-    appLockProcess.mode = "clear"
-    appLockProcess.payload = JSON.stringify({
-      action: "clear",
-      current_pin: String(currentPin || "")
-    })
-    appLockProcess.stdinEnabled = true
-    appLockProcess.running = true
-    return true
+    return runAppLock({ action: "clear", current_pin: String(currentPin || "") })
   }
 
   Process {
@@ -2689,33 +2720,44 @@ Item {
     stderr: StdioCollector { id: appLockStderr }
     onStarted: { write(payload + "\n"); payload = ""; stdinEnabled = false }
     onExited: function(exitCode) {
+      var finished = mode
       root.appLockBusy = false
       var data = root.parseJson(appLockOutput.text)
       if (exitCode !== 0 || !data || data.ok !== true) {
-        var msg = (data && data.error)
-          || root.helperErrorText(appLockStderr.text, "App lock request failed.")
-        root.appLockError = msg
-        if (mode === "verify") root.appLockVerified(false, msg)
-        else root.appLockUpdated(root.appLockEnabled, msg)
-        return
-      }
-      if (mode === "verify") {
-        var ok = data.verified === true
-        if (ok) {
-          root.appLocked = false
-          root.appLockError = ""
-          root.appLockVerified(true, "")
-        } else {
-          root.appLockError = "Incorrect PIN."
-          root.appLockVerified(false, "Incorrect PIN.")
+        if (finished !== "lock") {
+          var message = (data && data.error)
+            || root.helperErrorText(appLockStderr.text, "The app lock did not answer.")
+          root.appLockError = message
+          root.appLockUpdated(root.appLockEnabled, message)
         }
-        return
+      } else {
+        root.appLockRetryAfter = Math.max(0, Math.min(3600, Number(data.app_lock_retry_after || 0)))
+        if (finished === "verify") {
+          if (data.verified === true) {
+            root.appLocked = false
+            root.appLockError = ""
+            root.noteAppLockActivity()
+            // What waited for the chat to be seen happens now.
+            if (root.conversationOnScreen) {
+              root.refreshChats()
+              root.maybeSendAutomaticReceipt()
+            }
+          } else {
+            root.appLockError = root.appLockRetryAfter > 0
+              ? "Too many wrong PINs. Wait, then try again." : "That PIN is not right."
+          }
+        } else if (finished === "set" || finished === "clear") {
+          root.appLockEnabled = data.app_lock_enabled === true
+          if (!root.appLockEnabled) root.appLocked = false
+          root.appLockError = ""
+          root.appLockUpdated(root.appLockEnabled, "")
+        }
       }
-      root.appLockEnabled = data.enabled === true
-      if (!root.appLockEnabled) root.appLocked = false
-      root.appLockError = ""
-      root.appLockUpdated(root.appLockEnabled, "")
-      root.refreshStatus()
+      if (root.appLockQueue.length > 0) {
+        var next = root.appLockQueue[0]
+        root.appLockQueue = []
+        Qt.callLater(function() { root.runAppLock(next) })
+      }
     }
   }
 

@@ -59,13 +59,12 @@ Panel {
   property string saveErrorText: ""
   property bool demoNotificationsCleared: false
 
-  onOpenedChanged: {
-    if (opened) {
-      if (!demoMode && service && typeof service.noteAppLockActivity === "function")
-        service.noteAppLockActivity()
-    } else if (!demoMode && service && service.appLockEnabled) {
-      service.lockApp()
-    }
+  // The app lock covers the dropdown too (see AppLockOverlay); the Service
+  // locks and counts the idle time.
+  readonly property bool appLockShown: !demoMode && !!service && service.appLockCovering === true
+  function noteLockActivity() {
+    if (!demoMode && service && typeof service.noteAppLockActivity === "function")
+      service.noteAppLockActivity()
   }
   property string demoPlaybackId: ""
   property int composerMaxLines: service ? service.composerMaxLines : 6
@@ -1049,7 +1048,7 @@ Panel {
       shortcuts: root.shortcutOverrides
       anchors.fill: parent
       blocked: searchField.activeFocus || composer.activeFocus
-        || root.clearConfirmOpen || root.saveConfirmOpen
+        || root.clearConfirmOpen || root.saveConfirmOpen || root.appLockShown
       onMoveRequested: function(dx, dy) {
         if (dy !== 0) root.moveSelection(dy)
         else if (dx !== 0 && root.viewMode === "chats") root.switchPanel(dx)
@@ -1078,11 +1077,12 @@ Panel {
         sequences: root.shortcutSequences("record")
         context: Qt.WindowShortcut
         autoRepeat: false
-        enabled: root.opened && root.viewMode === "conversation"
+        enabled: !root.appLockShown && root.opened && root.viewMode === "conversation"
         onActivated: root.toggleVoiceRecording()
       }
 
       Item {
+        id: dropdownContent
         anchors.fill: parent
 
         Column {
@@ -2374,7 +2374,10 @@ Panel {
                     selectByMouse: true
                     font.family: root.fontFamily
                     font.pixelSize: Style.font.body
-                    onTextChanged: if (text === "") root.composerEmptied()
+                    onTextChanged: {
+                      root.noteLockActivity()
+                      if (text === "") root.composerEmptied()
+                    }
                     readOnly: root.offline
                     onCursorRectangleChanged: composerFlickable.ensureVisible(cursorRectangle)
                     TapHandler {
@@ -2554,24 +2557,22 @@ Panel {
           }
         }
 
-        HoverHandler {
-          onPointChanged: if (!root.demoMode && root.service && typeof root.service.noteAppLockActivity === "function")
-            root.service.noteAppLockActivity()
-        }
+        HoverHandler { onPointChanged: root.noteLockActivity() }
 
         AppLockOverlay {
           id: dropdownAppLockOverlay
           objectName: "dropdownAppLockOverlay"
-          anchors.fill: parent
-          z: 100
+          target: dropdownContent
           compact: true
           service: root.service
           demoMode: root.demoMode
-          background: root.background
+          fill: root.background
           foreground: root.foreground
           accent: root.accent
           urgent: root.urgent
+          muted: root.muted
           fontFamily: root.fontFamily
+          onCloseRequested: root.close()
         }
       }
     }

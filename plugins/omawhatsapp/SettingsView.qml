@@ -264,6 +264,30 @@ Rectangle {
         title: "Show me online while OmaWhatsApp has focus",
         subtitle: "Needed to see who is online, their last seen, and who is typing: WhatsApp only sends them to a device shown online. It also shows the chat when you are typing or recording a voice note. Needs a wacli build that follows presence.",
         checked: value("showOnline", true), busy: busy },
+      { kind: "action", key: "app_lock_configure",
+        title: "App lock",
+        subtitle: value("appLockEnabled", false)
+          ? "On. Your chats stay hidden in the app and the bar menu until the PIN is entered. It keeps out someone at your unlocked computer; it is not encryption."
+          : "Off. Ask for a PIN or passcode before showing chats in the app and the bar menu.",
+        button: value("appLockEnabled", false) ? "Change…" : "Turn on…",
+        available: live && !value("appLockBusy", false) },
+      { kind: "choice", key: "app_lock_timeout",
+        hidden: !value("appLockEnabled", false),
+        title: "Lock automatically",
+        subtitle: "After this long without using OmaWhatsApp, or as soon as you close it. It also locks when the shell starts.",
+        current: value("appLockTimeout", 15),
+        prefix: "settingChoice-app_lock_timeout-",
+        options: [
+          { value: 0, label: "When closed" },
+          { value: 1, label: "1 minute" },
+          { value: 15, label: "15 minutes" },
+          { value: 60, label: "1 hour" }
+        ] },
+      { kind: "action", key: "app_lock_now",
+        hidden: !value("appLockEnabled", false),
+        title: "Lock now",
+        subtitle: "Hide your chats at once until the PIN is entered.",
+        button: "Lock", available: live },
       { kind: "note",
         text: "With sender read receipts off, marking a chat read only syncs your phone and linked devices. Turning them on requests receipts for stored unread incoming messages; it does not guarantee blue ticks." }
     ]
@@ -520,6 +544,9 @@ Rectangle {
     case "remove_plugin": return service.removePlugin()
     case "quit": return settings.app && typeof settings.app.quitApp === "function"
       ? settings.app.quitApp() : service.quitApp()
+    case "app_lock_configure": return settings.app && typeof settings.app.openAppLockSetup === "function"
+      ? settings.app.openAppLockSetup() : false
+    case "app_lock_now": return service.lockApp()
     case "link": return service.accountOperations.linkAccount(next)
     default: return service.setPreference(row.key, next)
     }

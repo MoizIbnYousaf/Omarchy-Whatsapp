@@ -173,7 +173,8 @@ TestCase {
       function sendText(ref, text) { sentTexts = sentTexts.concat([text]); return acceptSends }
       function editMessage() { return false }
       function search() {}
-      function closeApp() {}
+      property int closeRequests: 0
+      function closeApp() { closeRequests += 1 }
       function selectItem() {}
       function chatAction(ref, action, owner) {
         lastChatAction = { ref: ref, action: action, owner: owner }
@@ -216,6 +217,22 @@ TestCase {
       property bool zenityAvailable: true
       property int zenityInstalls: 0
       function installZenity() { zenityInstalls += 1; return true }
+      // The app lock as the Service exposes it; the helper is not involved.
+      property bool appLockEnabled: false
+      property bool appLocked: false
+      property bool appLockBusy: false
+      property bool appLockCovering: false
+      property string appLockError: ""
+      property int appLockRetryAfter: 0
+      property int lockActivity: 0
+      property var verifiedPins: []
+      property var lockChanges: []
+      signal appLockUpdated(bool enabled, string error)
+      function noteAppLockActivity() { lockActivity += 1 }
+      function verifyAppLock(pin) { verifiedPins = verifiedPins.concat([pin]); return true }
+      function setAppLock(pin, current) { lockChanges = lockChanges.concat([["set", pin, current]]); return true }
+      function clearAppLock(current) { lockChanges = lockChanges.concat([["clear", current]]); return true }
+      function lockApp() { appLocked = true; appLockCovering = true; return true }
     }
   }
 
@@ -1925,5 +1942,140 @@ TestCase {
     harness.app.openFilePicker("document")
     verify(picker.running, "with zenity the dialog opens")
     compare(picker.command[0], "/usr/bin/zenity")
+  }
+
+  function lockedHarness() {
+    var h = createHarness({ appLockEnabled: true, appLocked: true, appLockCovering: true })
+    var overlay = findChild(h.app, "appLockOverlay")
+    verify(overlay !== null)
+    tryCompare(overlay, "opened", true)
+    return { app: h.app, service: h.service, overlay: overlay }
+  }
+
+  function test_the_app_lock_covers_everything_and_shortcuts_stay_off() {
+    var h = createHarness()
+    var overlay = findChild(h.app, "appLockOverlay")
+    verify(!overlay.opened, "no lock, no cover")
+    keyClick(Qt.Key_2, Qt.AltModifier)
+    var unlockedChoice = h.service.selectedChatJid
+    keyClick(Qt.Key_1, Qt.AltModifier)
+    verify(h.service.selectedChatJid !== unlockedChoice || h.service.selectedChatJid !== "",
+      "Alt and a number pick chats while unlocked")
+    var viewer = findChild(h.app, "mediaViewer")
+    viewer.opened = true
+    h.service.appLocked = true
+    h.service.appLockEnabled = true
+    h.service.appLockCovering = true
+    tryCompare(overlay, "opened", true)
+    verify(h.app.appLockShown)
+    compare(overlay.width, findChild(h.app, "omawhatsappFocusScope").width)
+    compare(overlay.height, findChild(h.app, "omawhatsappFocusScope").height)
+    verify(overlay.z > 1000, "above dialogs, menus and the media viewer")
+    var before = h.service.selectedChatJid
+    keyClick(Qt.Key_1, Qt.AltModifier)
+    keyClick(Qt.Key_2, Qt.AltModifier)
+    compare(h.service.selectedChatJid, before, "no window shortcut acts behind the lock")
+    viewer.opened = false
+    h.service.appLocked = false
+    h.service.appLockCovering = false
+    tryCompare(overlay, "opened", false)
+  }
+
+  function test_the_pin_goes_to_the_service_and_never_stays_in_the_field() {
+    var h = lockedHarness()
+    var pin = findChild(h.app, "appLockPin")
+    verify(pin !== null)
+    compare(pin.echoMode, TextInput.Password)
+    tryVerify(function() { return pin.activeFocus }, 1000)
+    keyClick(Qt.Key_Return)
+    compare(h.service.verifiedPins, [], "an empty PIN is not sent")
+    keyClick(Qt.Key_2); keyClick(Qt.Key_4); keyClick(Qt.Key_6); keyClick(Qt.Key_8)
+    keyClick(Qt.Key_Return)
+    compare(h.service.verifiedPins, ["2468"])
+    compare(pin.text, "")
+    h.service.appLockError = "That PIN is not right."
+    compare(findChild(h.app, "appLockError").text, "That PIN is not right.")
+  }
+
+  function test_the_lock_waits_out_the_helper_backoff() {
+    var h = lockedHarness()
+    h.service.appLockRetryAfter = 12
+    var pin = findChild(h.app, "appLockPin")
+    verify(!pin.enabled)
+    compare(pin.placeholderText, "Try again in 12 s")
+    h.overlay.submit()
+    compare(h.service.verifiedPins, [])
+  }
+
+  function test_escape_on_the_lock_closes_the_window_and_nothing_else_leaks() {
+    var h = lockedHarness()
+    var pin = findChild(h.app, "appLockPin")
+    tryVerify(function() { return pin.activeFocus }, 1000)
+    keyClick(Qt.Key_Escape)
+    compare(h.service.closeRequests, 1)
+    compare(h.service.sentTexts, [])
+  }
+
+  function test_before_the_helper_answers_the_cover_is_blank() {
+    var h = createHarness({ appLockCovering: true })
+    var overlay = findChild(h.app, "appLockOverlay")
+    tryCompare(overlay, "opened", true)
+    verify(!overlay.asking)
+    verify(!findChild(h.app, "appLockPin").visible)
+  }
+
+  function test_a_notification_opens_the_lock_first_and_its_chat_after() {
+    var h = createHarness({ appLockEnabled: true, appLocked: true, appLockCovering: true })
+    h.app.close()
+    h.app.open(JSON.stringify({ account: "work", jid: otherChat.jid }))
+    var overlay = findChild(h.app, "appLockOverlay")
+    tryCompare(overlay, "opened", true)
+    h.service.appLocked = false
+    h.service.appLockCovering = false
+    tryCompare(overlay, "opened", false)
+    compare(h.service.selectedChatJid, otherChat.jid, "the chat it was opened for is there after")
+  }
+
+  function test_using_the_app_counts_as_activity() {
+    var h = createHarness({ appLockEnabled: true })
+    var before = h.service.lockActivity
+    findChild(h.app, "composerInput").text = "Synthetic draft"
+    verify(h.service.lockActivity > before)
+  }
+
+  function test_app_lock_setup_checks_the_new_pin_and_asks_the_helper() {
+    var h = createHarness()
+    var dialog = findChild(h.app, "appLockSetup")
+    verify(h.app.openAppLockSetup())
+    tryCompare(dialog, "opened", true)
+    verify(!findChild(h.app, "appLockCurrentPin").visible, "no current PIN when it is off")
+    compare(findChild(h.app, "appLockNewPin").echoMode, TextInput.Password)
+    findChild(h.app, "appLockNewPin").text = "123"
+    findChild(h.app, "appLockConfirmPin").text = "123"
+    dialog.save()
+    compare(findChild(h.app, "appLockSetupError").text, "Use 4 to 64 characters.")
+    findChild(h.app, "appLockNewPin").text = "2468"
+    findChild(h.app, "appLockConfirmPin").text = "2469"
+    dialog.save()
+    compare(findChild(h.app, "appLockSetupError").text, "The two new PINs are not the same.")
+    findChild(h.app, "appLockConfirmPin").text = "2468"
+    dialog.save()
+    compare(h.service.lockChanges, [["set", "2468", ""]])
+    h.service.appLockEnabled = true
+    h.service.appLockUpdated(true, "")
+    tryCompare(dialog, "opened", false)
+    compare(findChild(h.app, "appLockNewPin").text, "", "nothing typed stays behind")
+    verify(h.app.openAppLockSetup())
+    tryCompare(dialog, "opened", true)
+    verify(findChild(h.app, "appLockCurrentPin").visible)
+    findChild(h.app, "appLockCurrentPin").text = "2468"
+    findChild(dialog, "appLockSetup-off") !== null
+    dialog.turnOff()
+    compare(h.service.lockChanges[1], ["clear", "2468"])
+    h.service.appLockError = "The current PIN is not right."
+    h.service.appLockUpdated(true, "The current PIN is not right.")
+    verify(dialog.opened, "a refusal keeps the dialog open")
+    compare(findChild(h.app, "appLockSetupError").text, "The current PIN is not right.")
+    dialog.close()
   }
 }

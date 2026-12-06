@@ -683,22 +683,20 @@ Item {
     if (!oldestMessageInView()) return false
     return service.loadOlderMessages()
   }
-  onOpenedChanged: {
-    if (opened) {
-      if (!demoMode && service && typeof service.noteAppLockActivity === "function")
-        service.noteAppLockActivity()
-      Qt.callLater(maybeLoadOlder)
-    }
-    else if (!demoMode && service && service.appLockEnabled) service.lockApp()
+  onOpenedChanged: if (opened) Qt.callLater(maybeLoadOlder)
+
+  // The app lock (see AppLockOverlay): while it shows, no window shortcut
+  // acts on what it covers. The Service locks and counts the idle time.
+  readonly property bool appLockShown: !root.demoMode && !!root.service
+    && root.service.appLockCovering === true
+  function noteLockActivity() {
+    if (!root.demoMode && root.service && typeof root.service.noteAppLockActivity === "function")
+      root.service.noteAppLockActivity()
   }
-
-  property bool appLockSetupOpen: false
-  property string appLockSetupError: ""
-
   function openAppLockSetup() {
-    appLockSetupError = ""
-    if (service) service.appLockError = ""
-    appLockSetupOpen = true
+    if (root.demoMode || !root.service) return false
+    root.service.appLockError = ""
+    appLockSetup.open()
     return true
   }
 
@@ -2470,10 +2468,7 @@ Item {
       anchors.fill: parent
       focus: true
 
-      HoverHandler {
-        onPointChanged: if (!root.demoMode && root.service && typeof root.service.noteAppLockActivity === "function")
-          root.service.noteAppLockActivity()
-      }
+      HoverHandler { onPointChanged: root.noteLockActivity() }
 
       Item {
         id: keyboardHome
@@ -2489,7 +2484,7 @@ Item {
       Shortcut {
         sequences: root.shortcutSequences("documents")
         autoRepeat: false
-        enabled: root.opened && !root.settingsOpen && !mediaViewer.opened && !forwardPicker.opened
+        enabled: !root.appLockShown && root.opened && !root.settingsOpen && !mediaViewer.opened && !forwardPicker.opened
         context: Qt.WindowShortcut
         onActivated: root.openFilePicker("document")
       }
@@ -2497,7 +2492,7 @@ Item {
       Shortcut {
         sequences: root.shortcutSequences("quit")
         autoRepeat: false
-        enabled: root.opened && !root.settingsOpen && !mediaViewer.opened && !forwardPicker.opened
+        enabled: !root.appLockShown && root.opened && !root.settingsOpen && !mediaViewer.opened && !forwardPicker.opened
         context: Qt.WindowShortcut
         onActivated: root.quitApp()
       }
@@ -2505,21 +2500,21 @@ Item {
       Shortcut {
         sequences: root.shortcutSequences("back")
         context: Qt.WindowShortcut
-        enabled: !root.settingsOpen && !mediaViewer.opened && root.selectingMessages && !forwardPicker.opened && !batchDeleteConfirm.opened
+        enabled: !root.appLockShown && !root.settingsOpen && !mediaViewer.opened && root.selectingMessages && !forwardPicker.opened && !batchDeleteConfirm.opened
         onActivated: root.cancelSelection()
       }
 
       Shortcut {
         sequences: root.shortcutSequences("photos")
         autoRepeat: false
-        enabled: root.opened && !root.settingsOpen && !mediaViewer.opened && !forwardPicker.opened
+        enabled: !root.appLockShown && root.opened && !root.settingsOpen && !mediaViewer.opened && !forwardPicker.opened
         context: Qt.WindowShortcut
         onActivated: root.openFilePicker("media")
       }
 
       Shortcut {
         sequences: root.shortcutSequences("record")
-        enabled: root.opened && !root.settingsOpen && !mediaViewer.opened && !forwardPicker.opened
+        enabled: !root.appLockShown && root.opened && !root.settingsOpen && !mediaViewer.opened && !forwardPicker.opened
         context: Qt.WindowShortcut
         autoRepeat: false
         onActivated: root.toggleVoiceRecording()
@@ -2528,7 +2523,7 @@ Item {
       Shortcut {
         sequences: root.shortcutSequences("sidebar")
         autoRepeat: false
-        enabled: root.opened && !root.settingsOpen && !mediaViewer.opened && !forwardPicker.opened
+        enabled: !root.appLockShown && root.opened && !root.settingsOpen && !mediaViewer.opened && !forwardPicker.opened
         context: Qt.WindowShortcut
         onActivated: root.toggleSidebar()
       }
@@ -2536,7 +2531,7 @@ Item {
       Shortcut {
         sequences: root.shortcutSequences("newChat")
         autoRepeat: false
-        enabled: root.opened && !root.settingsOpen && !mediaViewer.opened && !forwardPicker.opened
+        enabled: !root.appLockShown && root.opened && !root.settingsOpen && !mediaViewer.opened && !forwardPicker.opened
         context: Qt.WindowShortcut
         onActivated: root.openNewChat()
       }
@@ -2544,7 +2539,7 @@ Item {
       Shortcut {
         sequences: root.shortcutSequences("switchChat")
         autoRepeat: false
-        enabled: root.opened && !root.settingsOpen && !mediaViewer.opened && !forwardPicker.opened
+        enabled: !root.appLockShown && root.opened && !root.settingsOpen && !mediaViewer.opened && !forwardPicker.opened
         context: Qt.WindowShortcut
         onActivated: root.openQuickSwitcher()
       }
@@ -2561,7 +2556,7 @@ Item {
           sequences: root.shortcutSequences(modelData.action)
           autoRepeat: false
           context: Qt.WindowShortcut
-          enabled: root.opened && !root.settingsOpen && !root.onboarding && !root.contactDraft
+          enabled: !root.appLockShown && root.opened && !root.settingsOpen && !root.onboarding && !root.contactDraft
             && !root.conversationCovered && !mediaViewer.opened && !forwardPicker.opened
           onActivated: {
             if (modelData.vertical) root.moveVerticalFocus(modelData.step)
@@ -2584,7 +2579,7 @@ Item {
           sequences: root.shortcutSequences("chat" + (index + 1))
           autoRepeat: false
           context: Qt.WindowShortcut
-          enabled: root.opened && !root.settingsOpen && !root.onboarding
+          enabled: !root.appLockShown && root.opened && !root.settingsOpen && !root.onboarding
             && !mediaViewer.opened && !root.contactDraft
             && !quickSwitcher.visible && !newChatDialog.visible && !groupDialog.visible
             && !forwardPicker.visible && !pollComposer.visible && !outputConfirm.visible
@@ -5149,6 +5144,7 @@ Item {
                 font.pixelSize: Style.font.body
                 onActiveFocusChanged: if (activeFocus) keyboardNavigation.enterComposer()
                 onTextChanged: {
+                  root.noteLockActivity()
                   root.updateMentionCompletion()
                   if (text === "") composerFlickable.contentY = 0
                   // An emptied box (sent or deleted) stops "typing…" at once.
@@ -5762,7 +5758,7 @@ Item {
           sequences: root.shortcutSequences("forwardSend")
         autoRepeat: false
           context: Qt.WindowShortcut
-          enabled: forwardPicker.opened
+          enabled: !root.appLockShown && forwardPicker.opened
           onActivated: root.sendForward()
         }
         contentItem: Item {
@@ -6573,135 +6569,172 @@ Item {
         onSaveRequested: function(item) { root.saveMediaAs(item) }
       }
 
-      Rectangle {
-        id: appLockSetupOverlay
-        objectName: "appLockSetupOverlay"
-        visible: root.appLockSetupOpen
-        anchors.fill: parent
-        z: 500
-        color: Qt.rgba(0, 0, 0, 0.55)
-        onVisibleChanged: {
-          if (visible) {
-            currentPinField.text = ""
-            newPinField.text = ""
-            confirmPinField.text = ""
-            root.appLockSetupError = ""
-            Qt.callLater(function() {
-              if (root.service && root.service.appLockEnabled) currentPinField.forceActiveFocus()
-              else newPinField.forceActiveFocus()
-            })
-          }
+      Popup {
+        id: appLockSetup
+        objectName: "appLockSetup"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        readonly property bool enabledLock: !!root.service && root.service.appLockEnabled === true
+        readonly property bool busy: !!root.service && root.service.appLockBusy === true
+        property string localError: ""
+        width: Math.min(Style.space(400), root.viewportWidth - Style.space(28))
+        height: appLockSetupColumn.implicitHeight + Style.space(28)
+        padding: Style.space(14)
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        onOpened: {
+          currentPinField.text = ""
+          newPinField.text = ""
+          confirmPinField.text = ""
+          localError = ""
+          Qt.callLater(function() {
+            if (appLockSetup.enabledLock) currentPinField.forceActiveFocus()
+            else newPinField.forceActiveFocus()
+          })
         }
-        MouseArea { anchors.fill: parent }
-        Rectangle {
-          anchors.centerIn: parent
-          width: Math.min(parent.width - Style.space(48), Style.space(420))
-          height: lockSetupColumn.implicitHeight + Style.space(32)
-          radius: Style.cornerRadius * 1.4
+        onClosed: {
+          currentPinField.text = ""
+          newPinField.text = ""
+          confirmPinField.text = ""
+        }
+        function save() {
+          if (busy || !root.service) return
+          if (newPinField.text.length < 4 || newPinField.text.length > 64) {
+            localError = "Use 4 to 64 characters."
+            return
+          }
+          if (newPinField.text !== newPinField.text.trim()) {
+            localError = "No spaces at the start or end."
+            return
+          }
+          if (newPinField.text !== confirmPinField.text) {
+            localError = "The two new PINs are not the same."
+            return
+          }
+          localError = ""
+          root.service.setAppLock(newPinField.text, currentPinField.text)
+        }
+        function turnOff() {
+          if (busy || !root.service) return
+          localError = ""
+          root.service.clearAppLock(currentPinField.text)
+        }
+        background: Rectangle {
+          radius: Style.cornerRadius
           color: root.background
           border.width: 1
-          border.color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.16)
-          Column {
-            id: lockSetupColumn
-            anchors.fill: parent
-            anchors.margins: Style.space(16)
-            spacing: Style.space(10)
-            Text {
-              textFormat: Text.PlainText
-              width: parent.width
-              text: root.service && root.service.appLockEnabled ? "Manage App Lock PIN" : "Set App Lock PIN"
-              color: root.foreground
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.title
-              font.weight: Font.DemiBold
-            }
-            Text {
-              textFormat: Text.PlainText
-              width: parent.width
-              wrapMode: Text.WordWrap
-              text: "Stored locally as a salted PBKDF2-SHA256 hash. Enter 4 to 64 characters."
-              color: root.dim
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.caption
-            }
-            TextField {
-              id: currentPinField
-              visible: !!(root.service && root.service.appLockEnabled)
-              width: parent.width
-              placeholderText: "Current PIN"
-              echoMode: TextInput.Password
-              font.family: root.fontFamily
-            }
-            TextField {
-              id: newPinField
-              width: parent.width
-              placeholderText: "New PIN (4-64 characters)"
-              echoMode: TextInput.Password
-              font.family: root.fontFamily
-            }
-            TextField {
-              id: confirmPinField
-              width: parent.width
-              placeholderText: "Confirm new PIN"
-              echoMode: TextInput.Password
-              font.family: root.fontFamily
-            }
-            Text {
-              textFormat: Text.PlainText
-              visible: text !== ""
-              width: parent.width
-              wrapMode: Text.WordWrap
-              text: root.appLockSetupError !== ""
-                ? root.appLockSetupError
-                : (root.service ? root.service.appLockError : "")
-              color: root.urgent
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.caption
-            }
-            Row {
-              anchors.right: parent.right
-              spacing: Style.space(8)
-              Button {
-                visible: !!(root.service && root.service.appLockEnabled)
-                text: "Remove PIN"
-                enabled: !(root.service && root.service.appLockBusy)
-                foreground: root.urgent
-                accent: root.urgent
-                fontFamily: root.fontFamily
-                bordered: true
-                onClicked: {
-                  if (root.service) {
-                    root.appLockSetupError = ""
-                    root.service.clearAppLock(currentPinField.text)
-                  }
+          border.color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.18)
+        }
+        contentItem: Column {
+          id: appLockSetupColumn
+          spacing: Style.space(10)
+          Text {
+            textFormat: Text.PlainText
+            objectName: "appLockSetupTitle"
+            text: appLockSetup.enabledLock ? "Change the app lock" : "Turn on the app lock"
+            color: root.foreground
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.heading
+          }
+          Text {
+            textFormat: Text.PlainText
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: "A PIN or passcode of 4 to 64 characters hides your chats in the app and the bar menu until it is entered. It keeps out someone at your unlocked computer; it does not encrypt anything."
+            color: root.dim
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+          }
+          SafeTextField {
+            id: currentPinField
+            objectName: "appLockCurrentPin"
+            visible: appLockSetup.enabledLock
+            width: parent.width
+            password: true
+            maximumLength: 64
+            placeholderText: "Current PIN"
+            foreground: root.foreground
+            accent: root.accent
+            font.family: root.fontFamily
+            Keys.onReturnPressed: newPinField.forceActiveFocus()
+            Keys.onEnterPressed: newPinField.forceActiveFocus()
+          }
+          SafeTextField {
+            id: newPinField
+            objectName: "appLockNewPin"
+            width: parent.width
+            password: true
+            maximumLength: 64
+            placeholderText: "New PIN"
+            foreground: root.foreground
+            accent: root.accent
+            font.family: root.fontFamily
+            Keys.onReturnPressed: confirmPinField.forceActiveFocus()
+            Keys.onEnterPressed: confirmPinField.forceActiveFocus()
+          }
+          SafeTextField {
+            id: confirmPinField
+            objectName: "appLockConfirmPin"
+            width: parent.width
+            password: true
+            maximumLength: 64
+            placeholderText: "New PIN again"
+            foreground: root.foreground
+            accent: root.accent
+            font.family: root.fontFamily
+            Keys.onReturnPressed: appLockSetup.save()
+            Keys.onEnterPressed: appLockSetup.save()
+          }
+          Text {
+            textFormat: Text.PlainText
+            objectName: "appLockSetupError"
+            visible: text !== ""
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: appLockSetup.localError !== "" ? appLockSetup.localError
+              : (root.service ? String(root.service.appLockError || "") : "")
+            color: root.urgent
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+          }
+          Row {
+            anchors.right: parent.right
+            spacing: Style.space(8)
+            Repeater {
+              model: [
+                { id: "off", label: "Turn off" },
+                { id: "cancel", label: "Cancel" },
+                { id: "save", label: "Save" }
+              ]
+              delegate: Rectangle {
+                id: appLockSetupButton
+                required property var modelData
+                objectName: "appLockSetup-" + modelData.id
+                visible: modelData.id !== "off" || appLockSetup.enabledLock
+                width: appLockSetupLabel.implicitWidth + Style.space(24)
+                height: Style.space(34)
+                radius: Style.cornerRadius
+                color: modelData.id === "save" ? root.accent
+                  : modelData.id === "off" ? root.urgent
+                  : Style.normalFillFor(root.foreground, root.accent)
+                opacity: modelData.id !== "cancel" && appLockSetup.busy ? 0.5 : 1
+                Text {
+                  textFormat: Text.PlainText
+                  id: appLockSetupLabel
+                  anchors.centerIn: parent
+                  text: appLockSetupButton.modelData.label
+                  color: appLockSetupButton.modelData.id === "cancel" ? root.foreground : root.background
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
                 }
-              }
-              Button {
-                text: "Cancel"
-                foreground: root.foreground
-                accent: root.accent
-                fontFamily: root.fontFamily
-                bordered: true
-                onClicked: root.appLockSetupOpen = false
-              }
-              Button {
-                text: "Save"
-                enabled: !(root.service && root.service.appLockBusy)
-                foreground: root.foreground
-                accent: root.accent
-                fontFamily: root.fontFamily
-                bordered: true
-                onClicked: {
-                  if (newPinField.text.length < 4 || newPinField.text.length > 64) {
-                    root.appLockSetupError = "PIN must be 4 to 64 characters."
-                    return
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                TapHandler {
+                  onTapped: {
+                    if (appLockSetupButton.modelData.id === "cancel") appLockSetup.close()
+                    else if (appLockSetupButton.modelData.id === "off") appLockSetup.turnOff()
+                    else appLockSetup.save()
                   }
-                  if (newPinField.text !== confirmPinField.text) {
-                    root.appLockSetupError = "PINs do not match."
-                    return
-                  }
-                  root.appLockSetupError = ""
-                  if (root.service) root.service.setAppLock(newPinField.text, currentPinField.text)
                 }
               }
             }
@@ -6710,23 +6743,23 @@ Item {
         Connections {
           target: root.service
           function onAppLockUpdated(enabled, error) {
-            if (error === "") root.appLockSetupOpen = false
+            if (error === "" && appLockSetup.opened) appLockSetup.close()
           }
         }
       }
 
       AppLockOverlay {
         id: appLockOverlay
-        objectName: "appLockOverlay"
-        anchors.fill: parent
-        z: 600
+        target: focusScope
         service: root.service
         demoMode: root.demoMode
-        background: root.background
+        fill: root.background
         foreground: root.foreground
         accent: root.accent
         urgent: root.urgent
+        muted: root.dim
         fontFamily: root.fontFamily
+        onCloseRequested: root.requestClose()
       }
     }
   }
