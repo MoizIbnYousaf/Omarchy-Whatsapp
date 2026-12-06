@@ -21,6 +21,7 @@ Rectangle {
   property color accent: Commons.Color.accent
   property color muted: foreground
   property string fontFamily: Style.font.family
+  signal openUrlRequested(string url)
   readonly property var mediaItems: kind === "media" ? items : []
   readonly property var linkRows: {
     if (kind !== "links") return []
@@ -255,7 +256,7 @@ Rectangle {
           }
         }
         HoverHandler { id: linkHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: Qt.openUrlExternally(modelData.url) }
+        TapHandler { onTapped: root.openUrlRequested(modelData.url) }
         PanelToolTip { visible: linkHover.hovered; text: modelData.url }
       }
     }
