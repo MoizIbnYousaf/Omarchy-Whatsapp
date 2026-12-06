@@ -79,6 +79,34 @@ class AppLockTests(unittest.TestCase):
         self.assertFalse(result["app_lock_locked"])
         self.assertFalse(self.backend.status()["app_lock_locked"])
 
+    def test_check_proves_the_pin_without_unlocking_the_shared_lock(self) -> None:
+        with self.assertRaisesRegex(backend_module.OmaWhatsAppError, "not on"):
+            self.backend.app_lock("check", PIN)
+        self.backend.app_lock("set", PIN)
+        self.backend.app_lock("lock")
+        result = self.backend.app_lock("check", PIN)
+        self.assertIs(result["verified"], True)
+        # The desktop stays locked: only verify unlocks the shared flag.
+        self.assertTrue(result["app_lock_locked"])
+        self.assertTrue(self.fresh().status()["app_lock_locked"])
+        self.assertIs(self.backend.app_lock("check", "1357")["verified"], False)
+        self.assertTrue(self.backend.status()["app_lock_locked"])
+        # With the lock disengaged, check leaves it disengaged.
+        self.backend.app_lock("verify", PIN)
+        self.assertIs(self.backend.app_lock("check", PIN)["app_lock_locked"], False)
+
+    def test_check_shares_the_backoff_with_verify(self) -> None:
+        self.backend.app_lock("set", PIN)
+        self.backend.app_lock("lock")
+        for _ in range(backend_module.APP_LOCK_FREE_ATTEMPTS):
+            self.assertIs(self.backend.app_lock("check", "0000")["verified"], False)
+        # Wrong checks count against verify too, across a restart, and the right PIN waits.
+        waiting = self.fresh().app_lock("verify", PIN)
+        self.assertIs(waiting["verified"], False)
+        self.assertGreater(waiting["app_lock_retry_after"], 0)
+        self.assertIs(self.fresh().app_lock("check", PIN)["verified"], False)
+        self.assertTrue(self.backend.status()["app_lock_locked"])
+
     def test_wrong_pin_keeps_it_locked(self) -> None:
         self.backend.app_lock("set", PIN)
         self.backend.app_lock("lock")

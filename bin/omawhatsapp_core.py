@@ -2372,12 +2372,15 @@ class Backend:
         return ok, self._app_lock_retry_after(state, now)
 
     def app_lock(self, action: Any, pin: Any = None, current_pin: Any = None) -> dict[str, Any]:
-        """Set, change, remove, verify or engage the app lock.
+        """Set, change, remove, verify, check or engage the app lock.
 
-        Verification only ever happens here, never in the UI.
+        Verification only ever happens here, never in the UI. `check` is
+        `verify` without unlocking the shared lock: a client with a lock of
+        its own (the terminal) proves the PIN with the same throttle and the
+        same state lock, and the desktop stays as it was.
         """
         name = str(action or "").strip()
-        if name not in ("status", "set", "clear", "verify", "lock"):
+        if name not in ("status", "set", "clear", "verify", "check", "lock"):
             raise OmaWhatsAppError("That app lock action is not supported.")
         now = time.time()
         with self._state_lock("app-lock.lock"):
@@ -2392,17 +2395,21 @@ class Backend:
             if name == "set":
                 new_pin = self._app_lock_new_pin(pin)
             if not state:
-                if name == "verify" or name == "clear":
+                if name in ("verify", "check", "clear"):
                     raise OmaWhatsAppError("App lock is not on.")
             else:
-                verified, retry_after = self._app_lock_check(state, current_pin if name != "verify" else pin, now)
+                verified, retry_after = self._app_lock_check(
+                    state, pin if name in ("verify", "check") else current_pin, now)
                 if not verified:
-                    if name == "verify":
+                    if name in ("verify", "check"):
                         return {"ok": True, "kind": "app-lock", "verified": False,
                                 **self._app_lock_summary()}
                     raise OmaWhatsAppError(
                         f"Too many wrong PINs. Try again in {retry_after} s." if retry_after
                         else "The current PIN is not right.")
+            if name == "check":
+                return {"ok": True, "kind": "app-lock", "verified": True,
+                        **self._app_lock_summary()}
             if name == "verify":
                 state["locked"] = False
                 self._app_lock_write(state)
