@@ -233,8 +233,10 @@ at 120 ms. `OMAWHATSAPP_REDUCE_MOTION=1` makes everything instant;
 
 ## Images
 
-Photos, album tiles, stickers, video posters and contact pictures draw as real
-pictures. How depends on the terminal, unless `OMAWHATSAPP_IMAGES` names a mode:
+Photos, album tiles, stickers and contact pictures draw as real pictures. A
+real chat's videos and GIFs never reach the image worker and show as a `▶`
+tile; only the demo draws a synthetic video poster. How pictures draw depends
+on the terminal, unless `OMAWHATSAPP_IMAGES` names a mode:
 
 - **kitty**: Kitty graphics with Unicode placeholders, on kitty and Ghostty
   (`TERM=xterm-kitty` or `xterm-ghostty`) with true colour and outside tmux or

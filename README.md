@@ -157,9 +157,10 @@ Settings → Sync says so, and nothing else is held up. Installs managed by an o
 `omawhatsapp` command, prepare its locked dependencies once per update:
 `omawhatsapp tui --setup`. See [Terminal client](#terminal-client).
 
-**Coming from OmaWhatsApp?** Add this app; its setup offers to turn
-OmaWhatsApp off (it is not deleted, and only one of the two can run) and keeps
-the same linked device and history, so nothing is linked again.
+**Coming from WhatsApp for Omarchy?** Add this app; its setup offers to turn
+[WhatsApp for Omarchy](https://github.com/atoslins/Omarchy-WhatsApp-v2) off (it
+is not deleted, and only one of the two can run) and keeps the same linked
+device and history, so nothing is linked again.
 
 ## Terminal client
 
@@ -245,11 +246,10 @@ changes a binding for both. A few to start with:
 
 ### Pictures
 
-Photos, albums, stickers, video posters and contact pictures draw as real
-pictures: Kitty graphics with Unicode placeholders on kitty and Ghostty, so
+Photos, albums, stickers and contact pictures draw as real pictures: Kitty graphics with Unicode placeholders on kitty and Ghostty, so
 they scroll and clip like text; dithered half blocks on other true-colour
-terminals; text cards elsewhere. A tap on a picture, or `o` on its
-message, opens a full-screen viewer. Every picture is decoded by the app's isolated, bounded media worker
+terminals; text cards elsewhere. Videos and GIFs show as a `▶` tile. A tap
+on a picture, or `o` on its message, opens a full-screen viewer. Every picture is decoded by the app's isolated, bounded media worker
 and kept in memory only, and a real chat's videos and GIFs never reach it.
 Kitty pictures are deleted from the terminal when pictures are turned off,
 before an account-link handoff, and however the client ends.
@@ -368,7 +368,10 @@ OmaWhatsApp is independent and not affiliated with WhatsApp or Meta.
 
 ## Credits
 
-The app lock began as #35 by [@sohumvenkatadri7](https://github.com/sohumvenkatadri7).
+OmaWhatsApp shares its history with
+[WhatsApp for Omarchy](https://github.com/atoslins/Omarchy-WhatsApp-v2) by Atos
+Lins; both are credited in the [license](LICENSE). The app lock began as #35 by
+[@sohumvenkatadri7](https://github.com/sohumvenkatadri7).
 The terminal client is built on [vercel-labs/tui](https://github.com/vercel-labs/tui)
 (Apache-2.0); see [third-party notices](THIRD_PARTY_NOTICES.md). Chats come
 from [wacli](https://github.com/openclaw/wacli).
