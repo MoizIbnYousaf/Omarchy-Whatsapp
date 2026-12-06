@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.21.1 — Message yourself
+
+- Fixed: sending to your own chat ("Message yourself") failed with "Private
+  WhatsApp command failed." wacli refuses to send to the linked account itself
+  unless asked, because WhatsApp can acknowledge such a message without
+  delivering it. OmaWhatsApp now asks only when the chat is your own (its phone
+  JID or one of its @lid aliases); every other send is unchanged. With a wacli
+  older than 0.18.0, which cannot do this, it says so instead of failing
+  silently. Thanks to @ronyalves083 for the precise report and fix in #42.
+
 ## 0.21.0 — Keyboard navigation, notification content and audio that follows your devices
 
 - Play voice notes, videos and recording previews on the speakers or headphones

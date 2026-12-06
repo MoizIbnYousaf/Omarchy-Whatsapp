@@ -925,7 +925,7 @@ SUPPORTED_CHAT_WHERE = f"""({chat_kind_sql()} = 'dm' OR (
 # (or newer) is accepted; leaves unknown to the registry keep failing closed.
 # Bumped with manifest.json (scripts/test checks it). The app compares it with
 # the plugin it loaded: an update that replaced only the plugin says so.
-HELPER_VERSION = "0.21.0"  # x-release-please-version
+HELPER_VERSION = "0.21.1"  # x-release-please-version
 WACLI_MINIMUM_VERSION = "0.17.1"
 WACLI_PARITY_VERSION = "0.19.0"
 # Leaves that only exist from a given wacli release. The parity check accepts
@@ -5368,6 +5368,27 @@ class Backend:
             linked = str(self._doctor_cached(self.active).get("linked_jid") or "")
         return re.sub(r":[0-9]+@", "@", linked)
 
+    def _self_send_args(self, jid: str) -> list[str]:
+        """``--allow-self`` when a text goes to this account's own chat.
+
+        wacli refuses to send to the linked account itself unless asked, since
+        WhatsApp can acknowledge such a message without delivering it; the
+        phone's "Message yourself" chat is that destination. Only the own phone
+        JID or one of its @lid aliases qualifies, so every other send is unchanged.
+        The account comes from the doctor answer the status poll keeps: a send
+        never starts another wacli just to learn it.
+        """
+        own = self._own_jid()
+        if not own:
+            return []
+        target = re.sub(r":[0-9]+@", "@", jid)
+        if target != own and self._lid_aliases().get(target) != own:
+            return []
+        version = self._wacli_version()
+        if not version or version_tuple(version) < (0, 18, 0):
+            raise OmaWhatsAppError("Messaging yourself requires wacli 0.18.0 or newer.")
+        return ["--allow-self"]
+
     def _group_chat(self, jid: str) -> dict[str, str]:
         chat = self._chat(jid)
         if chat["kind"] != "group":
@@ -6069,7 +6090,7 @@ class Backend:
         if len(message) > MAX_MESSAGE:
             raise OmaWhatsAppError("Message is too long (maximum 4096 characters).")
         command = ["--json", "send", "text", "--to", chat["jid"],
-            "--message", message, "--post-send-wait", "0"]
+            "--message", message, "--post-send-wait", "0", *self._self_send_args(chat["jid"])]
         for target in self._validated_mentions(chat, mentions):
             command.extend(["--mention", target])
         quoted_id, reply_args = self._reply_args(chat, reply_id)
@@ -6460,7 +6481,7 @@ class Backend:
             self.send(jid, message)
             return {"ok": True, "kind": "send-new", "jid": jid, "chat_jid": jid}
         command = ["--json", "send", "text", "--to", jid,
-                   "--message", message, "--post-send-wait", "0"]
+                   "--message", message, "--post-send-wait", "0", *self._self_send_args(jid)]
         envelope = self._envelope(self._write(command, timeout=45))
         # wacli stores the new chat under the phone JID when it knows the
         # mapping; the sent message says exactly where it landed.

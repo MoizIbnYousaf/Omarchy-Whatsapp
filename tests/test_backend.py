@@ -2023,6 +2023,67 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(command[command.index("--to") + 1], "alex@s.whatsapp.net")
         self.assertEqual(command[command.index("--message") + 1], "hello")
 
+    def test_sending_to_your_own_chat_asks_wacli_to_allow_it(self) -> None:
+        # Issue #42: wacli refuses the linked account's own JID unless
+        # --allow-self is passed, so "Message yourself" always failed.
+        own = "15550001111@s.whatsapp.net"
+        own_lid = "998877665544332@lid"
+        with closing(sqlite3.connect(self.store / "wacli.db")) as connection, connection:
+            connection.executemany("INSERT INTO chats VALUES (?, 'dm', ?, 60, 0, 0, 0, 0, 0)",
+                                   [(own, "You"), (own_lid, "You")])
+        self._cache_own_jid("15550001111:7@s.whatsapp.net")
+        completed = subprocess.CompletedProcess([], 0, json.dumps(
+            {"success": True, "data": {"id": "SYNTHETIC-ID"}}), "")
+        with mock.patch.object(self.backend, "_wacli_version", return_value="0.19.0"), \
+                mock.patch.object(self.backend, "_lid_aliases", return_value={own_lid: own}), \
+                mock.patch.object(self.backend, "_write", return_value=completed) as write:
+            self.backend.send(own, "note to self")
+            self.backend.send(own_lid, "note to self")
+            self.backend.send("alex@s.whatsapp.net", "hello")
+        to_self, to_lid, to_alex = (call.args[0] for call in write.call_args_list)
+        self.assertIn("--allow-self", to_self)
+        self.assertIn("--allow-self", to_lid, "the own chat filed under its @lid counts too")
+        self.assertNotIn("--allow-self", to_alex, "every other send is unchanged")
+        self.assertEqual(to_self[to_self.index("--to") + 1], own)
+
+    def test_messaging_yourself_needs_a_wacli_that_allows_it(self) -> None:
+        own = "15550001111@s.whatsapp.net"
+        with closing(sqlite3.connect(self.store / "wacli.db")) as connection, connection:
+            connection.execute("INSERT INTO chats VALUES (?, 'dm', 'You', 60, 0, 0, 0, 0, 0)", [own])
+        self._cache_own_jid(own)
+        for version in ("0.17.1", ""):
+            with self.subTest(version=version), \
+                    mock.patch.object(self.backend, "_wacli_version", return_value=version), \
+                    mock.patch.object(self.backend, "_write") as write:
+                with self.assertRaisesRegex(backend_module.OmaWhatsAppError, "0.18.0"):
+                    self.backend.send(own, "note to self")
+                write.assert_not_called()
+        # Another chat never asks for the version, so old builds keep sending.
+        completed = subprocess.CompletedProcess([], 0, json.dumps({"success": True}), "")
+        with mock.patch.object(self.backend, "_wacli_version", return_value="0.17.1") as version, \
+                mock.patch.object(self.backend, "_write", return_value=completed) as write:
+            self.backend.send("alex@s.whatsapp.net", "hello")
+        version.assert_not_called()
+        self.assertNotIn("--allow-self", write.call_args.args[0])
+
+    def test_an_unknown_own_account_sends_without_the_flag(self) -> None:
+        completed = subprocess.CompletedProcess([], 0, json.dumps({"success": True}), "")
+        with mock.patch.object(self.backend, "_own_jid", return_value=""), \
+                mock.patch.object(self.backend, "_write", return_value=completed) as write:
+            self.backend.send("alex@s.whatsapp.net", "hello")
+        self.assertNotIn("--allow-self", write.call_args.args[0])
+
+    def test_a_first_message_to_your_own_number_allows_it(self) -> None:
+        own = "15550001111@s.whatsapp.net"
+        self._cache_own_jid(own)
+        sent = subprocess.CompletedProcess([], 0, json.dumps({"success": True}), "")
+        with mock.patch.object(self.backend, "_known_person",
+                               return_value={"jid": own, "has_chat": False}), \
+                mock.patch.object(self.backend, "_wacli_version", return_value="0.19.0"), \
+                mock.patch.object(self.backend, "_write", return_value=sent) as write:
+            self.backend.send_new({"jid": own}, "note to self")
+        self.assertIn("--allow-self", write.call_args.args[0])
+
     def test_presence_goes_through_the_running_sync_and_never_pauses_it(self) -> None:
         # The owner asked for online, last seen and typing. Presence is only
         # meaningful on the sync's own connection, so the helper never yields
