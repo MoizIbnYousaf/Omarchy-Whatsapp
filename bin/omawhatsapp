@@ -9,6 +9,12 @@ lines first: every send, refresh, and status poll starts about 0.2 s sooner.
 import os
 import sys
 
+# A second frontend; its explicit setup and runtime never initialize accounts.
+if len(sys.argv) > 1 and sys.argv[1] == "tui":
+    from pathlib import Path
+    _terminal = Path(__file__).resolve().parent.parent / "scripts/omawhatsapp-tui"
+    os.execv(sys.executable, [sys.executable, str(_terminal), *sys.argv[2:]])
+
 # Compiled files stay out of ~/.local/bin; uninstall removes this folder. A
 # relative XDG_CACHE_HOME is invalid and ignored, as the install scripts do.
 _cache_home = os.environ.get("XDG_CACHE_HOME", "")

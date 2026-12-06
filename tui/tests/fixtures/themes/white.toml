@@ -1,0 +1,10 @@
+# A white, near-monochrome dark theme: grey text on black, a white accent.
+background = "#000000"
+foreground = "#ffffff"
+accent = "#ffffff"
+red = "#ff6b6b"
+green = "#cccccc"
+yellow = "#e0e0e0"
+blue = "#bbbbbb"
+magenta = "#dddddd"
+cyan = "#aaaaaa"

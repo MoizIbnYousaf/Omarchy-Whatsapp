@@ -1,0 +1,10 @@
+# A light paper theme with an ink-blue accent.
+background = "#f7f4ee"
+foreground = "#2a2a33"
+accent = "#3b6fd1"
+red = "#c0392b"
+green = "#2e8b57"
+yellow = "#b7791f"
+blue = "#3b6fd1"
+magenta = "#8e44ad"
+cyan = "#1f8a99"

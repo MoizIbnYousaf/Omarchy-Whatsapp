@@ -1,0 +1,24 @@
+  Chats ● ▐DEMO▌   ✎   ⛭   «     OL  Omarchy Lab        ▐⌕ Search     ▌  ▤   ⋮
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │ Settings                                                              ▐×▌│▀▀
+  │                                                                          │
+  │  ▎ Reading               READING                                         │
+  │                                                                          │
+▎▗│    Notifications         Mark chats read when you open them   Off here   │
+▎▝│                          Never from the terminal: it reads quietly,      │
+  │    Chats                 and nothing here sends a read receipt           │
+▎ │                                                                          │
+▎ │    Media                 Mark chats read when you reply                  │
+▎ │                          Change in OmaWhatsApp                           │
+▎ │    Accounts                                                              │
+▎ │                          Send read receipts to contacts                  │
+▎ │    Shortcuts             Change in OmaWhatsApp                           │
+▎ │                                                                          │
+▎ │    Terminal              Show me online while OmaWhatsApp has focus      │
+▎ │                          Change in OmaWhatsApp                           │
+▎ │    About                                                                 │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+                                     ▐                          17:55 ▘
+                              ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+                                +  ☻  ▐ Message Omarchy Lab             ▌ ▐ ● ▌

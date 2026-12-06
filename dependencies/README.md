@@ -122,6 +122,19 @@ table's subject. Protocol version remains 1. Builds made before 0.19.0 of
 OmaWhatsApp (extensions `omawhatsapp.1` and `omawhatsapp.2`) keep working; build
 and install `omawhatsapp.3` for the send-queue and outcome fixes.
 
+## Terminal client dependencies
+
+The terminal client's npm dependencies are not built here. `omawhatsapp tui
+--setup` runs `npm ci --ignore-scripts` against the committed
+`tui/package-lock.json`, whose integrity hashes pin `tui` 0.2.1 and, with
+`--dev`, `scriptc`, `@scriptc/types` 0.5.0 and TypeScript 5.9.3; no lifecycle
+script runs. `--native` compiles the client on your machine with that scriptc
+and trusts the binary only after its synthetic self-check
+([docs/TERMINAL.md](../docs/TERMINAL.md#native-build-optional)). No terminal
+binary is published or downloaded, so there is no binary provenance to
+record; the lockfile and source digest are the provenance. Licences:
+[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md#terminal-client).
+
 ## Interactive send queue
 
 The upstream backport (#456) puts every delegated operation behind one send

@@ -1,0 +1,24 @@
+  Chats ● ▐DEMO▌   ✎   ⛭   «     OL  Omarchy Lab        ▐⌕ Search     ▌  ▤   ⋮
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │ Commands                                                      1/111   ▐×▌│▀▀
+  │ ▐: Type a command, an action or a setting                              ▌ │
+  │  All  Chat  Message  Keys                                                │
+  │  GO                                                                      │
+▎▗│ ▎ Find a chat                                                   Ctrl+K ▌ │
+▎▝│   New chat with a known contact                                 Ctrl+N   │
+  │   Search all chats                                                  F3   │
+▎ │   Find in this conversation                                     Ctrl+F   │
+▎ │   Next unread chat                                                 ] u   │
+▎ │   Next chat with a mention                                         ] m   │
+▎ │   Jump to latest message                                             G   │
+▎ │  VIEW                                                                    │
+▎ │   Show or hide the chat list                                    Ctrl+B   │
+▎ │   Chat details drawer                                               F4   │
+▎ │   View: All chats                                            /view all   │
+▎ │   View: Unread                                            /view unread   │
+▎ │   View: To reply                                           /view reply   │
+  │   View: Groups                                            /view groups   │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+                                     ▐                          17:55 ▘
+                              ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+                                +  ☻  ▐ Message Omarchy Lab             ▌ ▐ ● ▌

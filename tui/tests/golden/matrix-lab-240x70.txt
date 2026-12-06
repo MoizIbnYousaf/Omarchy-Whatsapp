@@ -1,0 +1,70 @@
+  Chats ● ▐DEMO▌           ≡   ✎   ⛭   «     OL  Omarchy Lab                                                                                                                   ▐⌕ Search messages   ▌  ▤   ⋮    Group info                    ×
+                                            ▀▀▀▀ work
+  ▐⌕ Search chats                    / ▌  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀           ▗▄▄▄▄▄▄▄▄▄▄▖
+                                                                                                                                            ▝ Rail animation walkthrough    21:38 ✓✓ ▌
+   All  Unread 3  Reply 2  Groups                                                                                                                                                                                             OL
+                                                                   AK  ▗ Alex Kim                               ▖
+  ▐All▌ ▐● work▌ ▐● personal▌         +                                ▐ ◈ Sticker · sticker.webp  23 KB  21:39 ▘                                                                                                        ▝▀▀▀▀▀▀▀▀▀▀▘
+
+  PINNED                                                           SR  ▗ Sam Rivera                                  ▖                                                                                                   Omarchy Lab
+▎▗ OL  Omarchy Lab                 17:55▖                              ▐ ◫ Album · 3 photos                          ▌                                                                                                Group · 4 members
+▎▝▀▀▀▀ work · Riya: ship it …  ⚲ ▐@▌ ▐3▌▘                              ▐   ◫ rail-dark.png  242 KB                   ▌                                                                                                       work
+                                                                       ▐   ◫ rail-light.png  245 KB                  ▌
+  RECENT                                                               ▐   ◫ rail-narrow.png  194 KB  not downloaded ▌                                                                                            ▗  ⊘   ▖ ▗  ⚲   ▖ ▗  •   ▖
+▎ ▐SR▌ Sam Rivera                  16:28                               ▐ Three screenshots of the rail         21:43 ▘                                                                                            ▝ Mute ▘ ▝Unpin ▘ ▝ Read ▘
+▎ ▝▀▀▘ personal · ✓✓ See you at 7
+                                                                                                                                                          ▗  PDF  terminal-spec.pdf  ▖                                ▗  ⌕   ▖ ▗  ⤓   ▖
+▎  DT  Design team                 15:10                                                                                                                  ▐ 1.2 MB   Open            ▌                                ▝Search▘ ▝Export▘
+▎ ▀▀▀▀ work · Alex: ◫ Photo          ▐1▌                                                                                                                  ▝ Spec attached.  22:23 ✓✓ ▘
+                                                                                                                             ▐ And the edited summary is in the doc.  edited 22:27 ✓ ▌                          ──────────────────────────────
+▎ ▐PS▌ Priya Shah              Yesterday
+▎ ▝▀▀▘ work · ♪ Voice message                                      RP  ▗ Riya Patel                    ▖                                                                                                        Media, links and docs
+                                                                       ▐ ⌖ Lab café                    ▌                                                                                                        ▗  ▦ 8  ▖ ▗  › 1  ▖ ▗  ▤ 1  ▖
+▎  LB  Lab bench                     Tue                               ▐   1 Example Street            ▌                                                                                                        ▝ Media ▘ ▝ Links ▘ ▝ Docs  ▘
+▎ ▀▀▀▀ work · Sam: Benchmarks a…  ⊘ ▐12▌                               ▐ Meet here for the demo  23:38 ▘
+                                                                                                                                                                                                                ★ 1 starred message
+▎ ▐LO▌ Lab Ops                     06/01                           AK  ▗ Alex Kim             ▖
+▎ ▝▀▀▘ work · Rack 3 is back online.                                   ▐ ◎ Lab Ops            ▌                                                                                                                 ──────────────────────────────
+                                                                       ▐   +1 555 0142  23:53 ▘
+                                                                                                                                                                                                                Members              4 members
+                                                                                                                       ▐ Today ▌
+                                                                                                                                                 ▐ Uploading the build log…  00:23 ◷ ▌                          Show identity
+                                                                                                                                             ▗ This one did not go through.  00:24 ! ▖
+                                                                                                                                             ▝ Not sent   Retry                      ▌
+
+                                                                   AK  ▗ Alex Kim                 ▖
+                                                                       ▐ Which build should ship? ▌
+                                                                       ▐ 1. Nightly               ▌
+                                                                       ▐ 2. Stable                ▌
+                                                                       ▐ 3. Both                  ▌
+                                                                       ▐  Choose            12:28 ▘
+
+                                                                                                                               ▗ ▎ Alex Kim                                          ▖
+                                                                                                                               ▐   Which build should ship?                          ▌
+                                                                                                                               ▝ Stable, then nightly after the bench run.  12:29 ✓✓ ▌
+
+                                                                   RP  ▗ Riya Patel              ▖
+                                                                       ▐ Release notes draft:    ▌
+                                                                       ▐  • faster rail          ▌
+                                                                       ▐  • live themes          ▌
+                                                                       ▐ ▍ keyboard first  17:23 ▘
+
+                                                                   RP  ▗ Riya Patel                                                  ▖
+                                                                       ▐ ship it tonight? I can cut the release after dinner.  17:53 ▘
+
+                                                                                                ──────────────── ▐ 3 unread messages ▌ ────────────────
+                                                                   RP  ▗ Riya Patel                         ▖
+                                                                       ▐ Release name?                      ▌
+                                                                       ▐ ● Aurora ████████████████████  67% ▌
+                                                                       ▐ ○ Basalt ████████████████████  33% ▌
+                                                                       ▐ 3 votes   Vote               17:54 ▘
+
+                                                                   SR  ▗ Sam Rivera                                 ▖
+                                                                       ▐ ⤷ Forwarded                                ▌
+                                                                       ▐ ►  ▂▅▇▇▅▃▂▂▂▄▄▃▃▆██▆▂▄▆▅▃▂▂  0:14 •  17:54 ▘
+
+                                                                   AK  ▗ Alex Kim                                                           ▖
+                                                                       ▐ @You can you check the 80×24 layout? 👩‍💻 中文 names fit too.  17:55 ▘
+                                          ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+                                                                   +  ☻  ▐ Message Omarchy Lab                                                                                 ▌ ▐ ● ▌
+                                                                           Enter sends · Shift+Enter adds a line · Esc goes back

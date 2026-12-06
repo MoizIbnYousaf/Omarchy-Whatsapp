@@ -1,0 +1,25 @@
+{
+  "name": "omawhatsapp-terminal",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "shared": "node scripts/gen-shared.mjs",
+    "start": "node scripts/gen-shared.mjs && node src/main.ts",
+    "demo": "node scripts/gen-shared.mjs && node src/main.ts --demo",
+    "check": "node scripts/gen-shared.mjs && tsc --noEmit",
+    "test": "node scripts/gen-shared.mjs && node --test --test-concurrency=1 \"tests/**/*.test.ts\""
+  },
+  "dependencies": {
+    "tui": "0.2.1"
+  },
+  "devDependencies": {
+    "@scriptc/types": "0.5.0",
+    "@types/node": "24.19.4",
+    "scriptc": "0.5.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -178,6 +178,69 @@ Installer upgrades preserve that choice.
   its navigation and zoom boundaries are covered by offscreen QML tests.
 - Search is debounced and scoped to the selected conversation.
 - Window opening performs no network request.
+- The terminal client's pictures follow one pipeline. `prepare-inputs` (a
+  background read) builds the image worker. `core/media.ts` accepts it only
+  from the private build cache, runs at most two at once and checks every
+  byte it returns. `ui/images.ts` keeps the pixels in a 32-MiB memory store,
+  keyed by account, chat, message, size and surface, and precomputes each
+  picture's half-block samples, a blurred proxy for under dialogs, and, in
+  Kitty mode, one image sent once. Layout reserves a picture's rows from its
+  message alone, so decoding never moves the timeline. Drawing allocates
+  nothing once warm, and half blocks add no styles. The demo swaps the worker
+  for `core/synthetic.ts`, which draws its pictures in code.
+
+## Terminal client
+
+The terminal client (`tui/`, on vercel-labs/tui 0.2.1) redraws the whole
+screen from its state every frame and keeps no retained widget tree; what
+follows is how its chrome is layered.
+
+- **Tokens** (`src/core/theme.ts`, `src/ui/tokens.ts`). `deriveTokens` turns a
+  palette into the native app's surfaces, tones and sender hues with contrast
+  floors; `createStyleSet` interns every style once per theme load, so a view
+  asks for a style by surface, tone and flags without allocating. Veil,
+  shadow, frost, press and hover are memoised style-to-style maps in eight
+  steps, applied over what was drawn with `restyle`, which never touches
+  image placeholder cells.
+- **Palette source** (`createPaletteSource`). Omarchy's palette first; the
+  terminal's OSC 10/11/4 replies, read by `main.ts` straight from stdin (tui
+  keeps focus reports to itself, and an open dialog would take a reply as a
+  key) and consumed in `app.ts` before any binding, may switch it once within
+  half a second of each question. A switch bumps the palette stamp, which
+  rebuilds the style set on the next frame.
+- **Sheets** (`src/ui/glass.ts`). `drawSheet` places a sheet for its content
+  rows (card, bottom sheet, full, side, anchored popover), veils the screen,
+  draws the shadow, edges, title and `×`, and registers the scrim, the body
+  and the grabber as touch regions above everything behind. The dialog draws
+  into its body; `frostSheet` then blends what was under the card into its
+  empty cells. Its rects are reused frame to frame. Capsules, buttons,
+  segmented controls, toggles, fields and glass bands share one capsule
+  drawing and register their own hit regions.
+- **Dialogs** (`src/ui/dialogs.ts`). Each `Dialog` gives its content rows
+  (fixed or for what it shows now), draws into the sheet's body and traps
+  keys. Item lists are memoised on what they depend on, lists move with tui's
+  `createListNavigation` past headers, long text scrolls in a tui
+  `ScrollArea`, and spinners step with `pace` rather than a frame each. Other
+  modules add dialogs with `registerDialog` and tap actions with `onAct`;
+  their tables live in `registry.ts`, so import order never matters.
+- **Toasts** (`src/ui/status.ts`). There is no status line. The notice and a
+  pending key sequence float over the composer band's soft edge (or
+  `layout.toast` at the foot of the list), wrapped to two lines and timed by
+  the UI's timers, not by frames.
+- **Find** (`src/ui/find.ts`). tui's `createFilter` over the loaded messages'
+  folded texts newest first, built and matched within 2.5 milliseconds a
+  frame from `contextFor`, which asks for another frame only while the scan
+  has more to do. Hits are marked with one byte per message; stepping moves
+  one hit through the filter's index.
+- **Motion** (`src/ui/look.ts`). Springs and transitions are created once in
+  the UI state and updated from the frame clock; `durationFor` makes them
+  instant under reduced motion and caps them at 120 ms on Rex's one-pane
+  tiers. The pressed control's tint fades in `drawMarks`, the last layer.
+
+The bench (`scripts/omawhatsapp-tui --bench`) loads 50,000 synthetic messages
+and reports frame-time percentiles for navigation and typing, find over all
+of them, and a sheet's veil at 200x60; each must stay under the p99 budget
+(`OMAWHATSAPP_BENCH_P99`, 4 ms).
 
 ## Message text
 

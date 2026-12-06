@@ -99,6 +99,17 @@ only after an explicit UI action, stops before review, and crosses WhatsApp
 only after the user explicitly submits the reviewed draft. Failed sends remain
 local for retry or discard; confirmed sends remove their draft.
 
+The terminal client writes one file of its own:
+`$XDG_STATE_HOME/omawhatsapp/terminal-uncertain.json` (normally
+`~/.local/state/omawhatsapp/`). It lists the account and chat of each write
+whose outcome was unknown, so that chat stays locked against further writes
+until you check it and use `/reviewed`, even after a restart. It holds no
+message text, attachment path or contact name. The folder is made mode `0700`;
+the file is written mode `0600` through a new private temporary file and an
+atomic rename, never through a symbolic link, and is read only if it is a
+regular file you own in a folder no one else can use. Delete it to forget
+every unreviewed chat.
+
 Profile-photo refresh is an explicit remote read, never part of ordinary chat
 browsing. The helper accepts only public, hostname-verified HTTPS targets,
 pins each connection to the address it validated, and repeats that boundary at
@@ -188,6 +199,24 @@ survives a restart), after the chosen idle time (1 minute, 15 minutes or an
 hour of not using either surface) or as soon as both are closed, and from
 **Lock now**.
 
+The terminal client honours the same lock. With it on, `omawhatsapp tui` opens
+covered by a lock sheet and reads nothing (no chats, messages, settings or
+pictures) until the PIN is entered; only the lock's own status and the
+account status reach the helper. It locks again after the same idle time of
+no key or tap in the terminal (this covers only the terminal; the desktop
+keeps its own timer), from **Lock now** in its command palette (which locks
+the desktop too), and within five seconds of the shared lock engaging
+(Lock now or the idle timer on the desktop, or the shell starting). Locking
+drops every chat, message and cached page it read, closes open dialogs,
+forgets decoded pictures and deletes every picture a Kitty terminal holds;
+drafts stay. While locked every key except typing the PIN and quitting is
+ignored. The PIN is shown as dots, sent only on the helper's stdin, and
+forgotten as soon as it is sent. The terminal checks it with the helper's
+`check` action, which uses the same verifier and throttle as the desktop but
+leaves the desktop locked. If it cannot read the lock's state it stays
+covered. With the lock off, or with a helper too old to know it, the terminal
+asks once at start and is otherwise unchanged; `--demo` never locks.
+
 The PIN never enters `preferences.json`, which Settings, the agent skill and
 the MCP server read whole. The helper keeps a salted scrypt verifier in
 `~/.local/state/omawhatsapp/app-lock.json` (mode `0600`, written like the rest
@@ -205,4 +234,4 @@ away; use disk encryption for data at rest.
 
 ## Media previews
 
-Original image decoders run only in bounded child processes. The shell receives raw pixels. Audio/video previews are regenerated without original metadata in a bounded worker and retained in anonymous memory, never a permanent decoded cache. Oversized or invalid previews fail closed. Originals remain unchanged. See [media security](MEDIA-SECURITY.md) for limits and scope.
+Original image decoders run only in bounded child processes. The shell receives raw pixels. The terminal client uses the same worker and keeps what it decodes in memory only; with Kitty graphics it sends the terminal raw pixels, never the original file or its path, and deletes them from the terminal when pictures are turned off, before an account-link handoff and on quit. Videos are never decoded in the terminal. Its demo draws pictures made by code and reads no media. Audio/video previews are regenerated without original metadata in a bounded worker and retained in anonymous memory, never a permanent decoded cache. Oversized or invalid previews fail closed. Originals remain unchanged. See [media security](MEDIA-SECURITY.md) for limits and scope.

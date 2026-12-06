@@ -62,6 +62,51 @@ QT_QPA_PLATFORM=offscreen WAYLAND_DISPLAY=/nonexistent/omawhatsapp-test \
   -import tests/imports -import plugins/omawhatsapp -o -,txt
 ```
 
+## Terminal sizes and landing
+
+The terminal client's suite (`python3 scripts/omawhatsapp-tui --setup --dev
+--test`) draws the synthetic demo at a fixed clock; nothing reaches WhatsApp.
+It is part of the release gate: `./scripts/test` runs it whenever Node.js 24
+or newer is installed, with `OMAWHATSAPP_MEDIA_WORKER_IMPORTS` pointing at
+the image worker it has just built, so `tui/tests/core/worker.test.ts` sends
+the real worker hostile files (a PNG decompression bomb, a 100,000-pixel
+header, SVG and text in picture names, broken and huge GIFs, a link, a FIFO,
+`/dev/zero`, `/dev/urandom`, `/proc/self/environ`, `/etc/passwd`) and checks
+each is refused or bounded inside the seven-second deadline. Without that variable the worker test is skipped; without Node 24
+the gate says the terminal suite did not run. `tui/tests/ui/lock.test.ts`
+covers the app lock against a stand-in helper.
+
+- `tui/tests/golden/matrix.test.ts` is the size matrix: home, the Omarchy Lab
+  and Sam Rivera conversations and the details at 40×12, 45×30, 50×30,
+  80×24, 120×40, 200×60 and 240×70, and settings and a message's menu at
+  45×30, 80×24 and 200×60, each a `matrix-*.txt` screen. `UPDATE_GOLDEN=1`
+  rewrites them; review every changed screen before keeping it.
+- `tui/tests/ui/sizes.test.ts` checks every tier boundary (49/50, 59/60,
+  79/80, 111/112, 159/160): nothing overflows, one pane below 80 columns, no
+  pane divider, no F-key or Ctrl text below 80 columns, the reading column at
+  most 120 wide, the details beside the chat from 160, and the too-small
+  screen.
+- `tui/tests/ui/landing.test.ts` covers landing at the newest message by
+  key, tap, quick switch, one pane and resize; Tab and `c` from the list
+  moving the keys to the composer at once; older history loading without
+  moving a followed view; a scrolled view keeping its top message through a
+  resize; `Jump to latest` and `↑ N unread`; and the first tap on the newest
+  message only selecting it.
+- `tui/tests/ui/parity.test.ts` checks the native app's words where the
+  terminal shows the same thing.
+- `tui/tests/ui/touch.test.ts` taps every control on screen at 120×36, 80×24
+  and 50×30, each in an app of its own, and checks it does what it says or
+  what its key does.
+
+`python3 scripts/omawhatsapp-tui --node --bench` measures frames on the
+50,000-message demo, then a resize that keeps the bubble width and back
+(under 5 ms), frames with the details open at 120×36 (under 8 ms), frames at
+45×30, and how often an idle composer redraws (at most three a second).
+The launcher starts Node with `--max-semi-space-size` (32 MiB by default,
+`OMAWHATSAPP_SEMI_SPACE_MB` from 1 to 512), so young-generation garbage
+collection stays out of the frame budget; the flag is on the command line,
+not set from inside the app, so a native build needs no V8 API.
+
 ## Live local verification
 
 1. `omarchy plugin add` the repository (or `make dev` over an existing

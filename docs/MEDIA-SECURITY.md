@@ -26,9 +26,53 @@ codecs have no vulnerabilities. Explicitly opening the original in another
 application transfers decoding to that application. Future decoder/library
 upgrades still require review and the regression suite.
 
+## The terminal client
+
+The terminal client decodes no image itself. It runs the same image worker
+the desktop builds, found through the helper's `prepare-inputs` and accepted
+only where the build cache keeps it: inside `$XDG_CACHE_HOME/omawhatsapp-inputs`
+(or `~/.cache/omawhatsapp-inputs`), with every directory on the way and the
+worker itself owned by you, writable by no one else, and no symbolic links.
+The worker must be executable. Anything else leaves pictures as text cards.
+
+- The worker is started without a shell, with no arguments and only
+  `PATH=/usr/bin:/bin` and `MALLOC_ARENA_MAX=1` in its environment. The
+  request (path, edge and frame) goes over stdin; its stderr is discarded.
+- Only absolute paths of at most 4,096 characters, with no control characters
+  and no `.`, `..` or empty segments, are sent. A path is judged exactly as the
+  helper reported it, before any text cleaning, so a refused path is never
+  turned into a different one that exists. A contact picture must be one of
+  the helper's own `avatars/<sha256>.jpg|png|webp` files.
+- Paths are checked as text, not resolved: a symbolic link inside the media
+  store is followed by the worker when it opens the file. The paths come only
+  from the helper's local store, never from message text, and whatever the
+  link names is still decoded in the limited worker and returned only as
+  bounded raw pixels, so a link cannot make the terminal read more than one
+  capped picture or show anything but pixels.
+- Videos and GIFs are not sent to the image worker, which reads pictures:
+  they draw as a dark tile with ▶ and their length, and play in OmaWhatsApp.
+- The reply's header must be valid JSON within 512 bytes, with whole-number
+  width and height from 1 to the requested edge (at most 1,024). Exactly
+  width × height × 4 bytes must follow, and no more than 4 MiB + 512 bytes in
+  all. A seven-second deadline ends in `SIGKILL`.
+- At most two workers run at once. Up to 128 requests wait, newest first, and
+  expire after ten seconds. Opening another chat drops the old chat's
+  waiting and running requests. Every failure is silent and shows an
+  unavailable tile.
+- Decoded pixels are kept in memory only: at most 32 MiB for bubbles and
+  avatars, and 16 MiB for the viewer (8 MiB of pictures at the screen's size
+  and 8 MiB of the decoded originals they are scaled from). Nothing decoded is
+  written to disk. A picture sent to a Kitty-graphics terminal is raw RGBA,
+  never the original file, and every picture sent is deleted from the
+  terminal's memory when pictures are turned off, when the client steps aside
+  for an account link and when it quits.
+
 ## Developer verification
 
-Run `./scripts/test`. All hostile fixtures are generated locally from synthetic
+Run `./scripts/test`. Where Node.js 24 is installed it also runs the terminal
+suite, including `tui/tests/core/worker.test.ts`, which drives the real
+built image worker with hostile synthetic files and a FIFO and checks each
+one is refused or bounded. All hostile fixtures are generated locally from synthetic
 bytes and run only in offscreen/disposable test processes. Never reproduce a
 metadata bomb by opening it in the live shared shell with ordinary Image.
 `tests/png_metadata_probe.cpp` is the intentionally unguarded comparison probe;

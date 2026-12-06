@@ -1,0 +1,40 @@
+  Chats ● ▐DEMO▌     ≡   ✎   ⛭   «     OL  Omarchy Lab                                   ▐⌕ Search messages   ▌  ▤   ⋮
+                                      ▀▀▀▀ work
+  ▐⌕ Search chats              / ▌  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                                           ▐ Which build should ship? ▌
+   All  Unread 3  Reply 2  Groups          ▐ 1. Nightly               ▌
+                                           ▐ 2. Stable                ▌
+  ▐All▌ ▐● work▌ ▐● pe╭──────────────────────────────────────────────────────────────────────────╮
+                      │ Keys                                                           1/83   ▐×▌│
+  PINNED              │ ▐⌕ Filter keys and actions                                             ▌ │
+▎▗ OL  Omarchy Lab    │  All  Chat  Message  Keys                                                │                   ▖
+▎▝▀▀▀▀ work · Riya: sh│  EVERYDAY ACTIONS                                                        │                   ▌
+                      │ ▎ Go to a chat by name                                          Ctrl+K ▌ │nch run.  12:29 ✓✓ ▌
+  RECENT              │   Start a new chat                                              Ctrl+N   │
+▎ ▐SR▌ Sam Rivera     │   Find in conversation                                          Ctrl+F   │
+▎ ▝▀▀▘ personal · ✓✓ S│   Show or hide chat list                                        Ctrl+B   │
+                      │   Attach documents                                              Ctrl+O   │
+▎  DT  Design team    │   Attach photos and videos                                Ctrl+Shift+O   │
+▎ ▀▀▀▀ work · Alex: ◫ │   Record or stop a voice note  Terminal microphone reco…  Ctrl+Shift+V   │
+                      │   Open chat 1–9  Position in the current chat list, includin…  Alt+1…9   │
+▎ ▐PS▌ Priya Shah     │   Quit OmaWhatsApp                                              Ctrl+Q   │▖
+▎ ▝▀▀▘ work · ♪ Voice │  NAVIGATION                                                              │▌
+                      │   Search chats  When you are not typing. Arrow keys inside fields …  /   │▘
+▎  LB  Lab bench      │   Move down                                                   J / Down   │
+▎ ▀▀▀▀ work · Sam: Ben│   Move up                                                       K / Up   │───────
+                      │   Focus previous pane  Terminal · moves focus between cha…  unassigned   │
+▎ ▐LO▌ Lab Ops        │   Focus next pane                                           unassigned   │
+▎ ▝▀▀▘ work · Rack 3 i╰──────────────────────────────────────────────────────────────────────────╯
+                                           ▐ ○ Basalt ████████████████████  33% ▌
+                                           ▐ 3 votes   Vote               17:54 ▘
+
+                                       SR  ▗ Sam Rivera                                 ▖
+                                           ▐ ⤷ Forwarded                                ▌
+                                           ▐ ►  ▂▅▇▇▅▃▂▂▂▄▄▃▃▆██▆▂▄▆▅▃▂▂  0:14 •  17:54 ▘
+
+                                       AK  ▗ Alex Kim                                               ▖
+                                           ▐ @You can you check the 80×24 layout? 👩‍💻 中文 names fit ▌
+                                           ▐ too.                                             17:55 ▘
+                                    ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+                                       +  ☻  ▐ Message Omarchy Lab                                             ▌ ▐ ● ▌
+                                               Enter sends · Shift+Enter adds a line · Esc goes back

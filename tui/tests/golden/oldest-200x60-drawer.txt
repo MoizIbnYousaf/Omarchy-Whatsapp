@@ -1,0 +1,60 @@
+  Chats ● ▐DEMO▌           ≡   ✎   ⛭   «     OL  Omarchy Lab                                                                           ▐⌕ Search messages   ▌  ▤   ⋮    Group info                    ×
+                                            ▀▀▀▀ work
+  ▐⌕ Search chats                    / ▌  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀           ▗▄▄▄▄▄▄▄▄▄▄▖
+                                                                              ▐Local history · nothing here sends a read receipt▌                                  ▕
+   All  Unread 3  Reply 2  Groups                                                                                                                                  ▕                  OL
+                                                                                                 ▐ Wednesday ▌                                                     ▕
+  ▐All▌ ▐● work▌ ▐● personal▌         +     ▎  AK  ▗ Alex Kim                                   ▖                                                                  ▕             ▝▀▀▀▀▀▀▀▀▀▀▘
+                                            ▎      ▐ Morning! The new rail is in review. Notes: ▌                                                                  ▕
+  PINNED                                    ▎      ▐ https://example.invalid/notes              ▌                                                                  ▕             Omarchy Lab
+▎▗ OL  Omarchy Lab                 17:55▖   ▎      ▐  🔗 example.invalid/notes            12:35 ▘                                                                  ▕          Group · 4 members
+▎▝▀▀▀▀ work · Riya: ship it …  ⚲ ▐@▌ ▐3▌▘                                                                                                                          ▕                 work
+                                                                                                                ▐ Looking now. git switch rail works.  12:43 ✓✓• ▌ ▕
+  RECENT                                                                                                                                                           ▕      ▗  ⊘   ▖ ▗  ⚲   ▖ ▗  •   ▖
+▎ ▐SR▌ Sam Rivera                  16:28       RP  ▗ Riya Patel                      ▖                                                                             ▕      ▝ Mute ▘ ▝Unpin ▘ ▝ Read ▘
+▎ ▝▀▀▘ personal · ✓✓ See you at 7                  ▐ This message was deleted  13:25 ▘                                                                             ▕
+                                                                                                                                                                   ▕          ▗  ⌕   ▖ ▗  ⤓   ▖
+▎  DT  Design team                 15:10                                                         ▐ Yesterday ▌                                                     ▕          ▝Search▘ ▝Export▘
+▎ ▀▀▀▀ work · Alex: ◫ Photo          ▐1▌       AK  ▗ Alex Kim                                                          ▖                                           ▕
+                                                   ▐ Pushed the new theme loader. Ghostty picks it up live now.  21:25 ▘                                           ▕    ──────────────────────────────
+▎ ▐PS▌ Priya Shah              Yesterday            ▐👍 2▌ ▐🎉▌                                                                                                    ▕
+▎ ▝▀▀▘ work · ♪ Voice message                                                                                                                                      ▕    Media, links and docs
+                                                                                                                            ▐ Nice. Testing tonight.  ★ 21:33 ✓✓ ▌ ▕    ▗  ▦ 8  ▖ ▗  › 1  ▖ ▗  ▤ 1  ▖
+▎  LB  Lab bench                     Tue                                                                                                                           ▕    ▝ Media ▘ ▝ Links ▘ ▝ Docs  ▘
+▎ ▀▀▀▀ work · Sam: Benchmarks a…  ⊘ ▐12▌       AK  ▗ Alex Kim                                         ▖                                                            ▕
+                                                   ▐ ◫ Photo · roof-sunset.jpg  1.8 MB                ▌                                                            ▕    ★ 1 starred message
+▎ ▐LO▌ Lab Ops                     06/01           ▐ Sunset from the roof, wallpaper candidate  21:35 ▘                                                            ▕
+▎ ▝▀▀▘ work · Rack 3 is back online.                                                                                                                               ▕    ──────────────────────────────
+                                                                                                                     ▐ ◫ Photo · rail-mock.png  305 KB  21:36 ✓✓ ▌ ▕
+                                                                                                                                                                   ▕    Members              4 members
+                                               RP  ▗ Riya Patel                                ▖                                                                   ▕
+                                                   ▐ ◫ Photo · riya.jpg  625 KB                ▌                                                                   ▕    Show identity
+                                                   ▐ Headshot for the contributors page  21:37 ▘                                                                   ▕
+                                                                                                                                                                   ▕
+                                                                                                                        ▗ ► Video · rail-walkthrough.mp4  4.0 MB ▖ ▕
+                                                                                                                        ▝ Rail animation walkthrough    21:38 ✓✓ ▌
+
+                                               AK  ▗ Alex Kim                               ▖
+                                                   ▐ ◈ Sticker · sticker.webp  23 KB  21:39 ▘
+
+                                               SR  ▗ Sam Rivera                                  ▖
+                                                   ▐ ◫ Album · 3 photos                          ▌
+                                                   ▐   ◫ rail-dark.png  242 KB                   ▌
+                                                   ▐   ◫ rail-light.png  245 KB                  ▌
+                                                   ▐   ◫ rail-narrow.png  194 KB  not downloaded ▌
+                                                   ▐ Three screenshots of the rail         21:43 ▘
+
+                                                                                                                                      ▗  PDF  terminal-spec.pdf  ▖
+                                                                                                                                      ▐ 1.2 MB   Open            ▌
+                                                                                                                                      ▝ Spec attached.  22:23 ✓✓ ▘
+                                                                                                         ▐ And the edited summary is in the doc.  edited 22:27 ✓ ▌
+
+                                               RP  ▗ Riya Patel                    ▖
+                                                   ▐ ⌖ Lab café                    ▌
+                                                   ▐   1 Example Street            ▌
+                                                   ▐ Meet here for the demo  23:38 ▘
+
+                                               AK  ▗ Alex Kim             ▖
+                                          ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▐↓ Jump to latest▌▄▄▄▄
+                                               +  ☻  ▐ Message Omarchy Lab                                                                                 ▌ ▐ ● ▌
+

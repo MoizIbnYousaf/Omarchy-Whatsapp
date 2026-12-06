@@ -1,0 +1,36 @@
+  Chats ● ▐DEMO▌     ≡   ✎   ⛭   «     OL  Omarchy Lab                                   ▐⌕ Search messages   ▌  ▤   ⋮
+                                      ▀▀▀▀ work
+  ▐⌕ Search chats              / ▌  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                                           ▐  Choose            12:28 ▘
+   All  Unread 3  Rep╭────────────────────────────────────────────────────────────────────────────╮
+                     │ Actions                                                                 ▐×▌│                  ▖
+  ▐All▌ ▐● work▌ ▐● p│ ▐⌕ Find an action: pin, mute, export, poll, settings…                    ▌ │                  ▌
+                     │ ▎ Chat details                                      Chat      local      ▌ │ch run.  12:29 ✓✓ ▌
+  PINNED             │   Find group members / mention names                Chat      local        │
+▎▗ OL  Omarchy Lab   │   Browse attachments                                Media     local        │
+▎▝▀▀▀▀ work · Riya: s│   Browse local stickers                             Media     local        │
+                     │   Recent status updates                             Status    local        │
+  RECENT             │   My status updates                                 Status    local        │
+▎ ▐SR▌ Sam Rivera    │   Mark read                                         Chat      ● write      │
+▎ ▝▀▀▘ personal · ✓✓ │   Unpin chat                                        Chat      ● write      │
+                     │   Mute chat                                         Chat      ● write      │
+▎  DT  Design team   │   Archive chat                                      Chat      ● write      │
+▎ ▀▀▀▀ work · Alex: ◫│   Remove chat from local history                    Chat      ✕ destroys   │
+                     │   Star selected message                             Message   ● write      │
+▎ ▐PS▌ Priya Shah    │   Delete selected message for me                    Message   ✕ destroys   │──────
+▎ ▝▀▀▘ work · ♪ Voice│   Create a poll                                     Writing   ● write      │
+                     │   Send a WebP sticker                               Writing   ● write      │
+▎  LB  Lab bench     │   Export this conversation as text                  Chat      setting      │
+▎ ▀▀▀▀ work · Sam: Be│   Download missing chat attachments                 Media     read         │
+                     │   Fetch available sticker packs                     Media     read         │
+▎ ▐LO▌ Lab Ops       │ Writes are always reviewed first.                                          │
+▎ ▝▀▀▘ work · Rack 3 ╰────────────────────────────────────────────────────────────────────────────╯
+                                           ▐ ⤷ Forwarded                                ▌
+                                           ▐ ►  ▂▅▇▇▅▃▂▂▂▄▄▃▃▆██▆▂▄▆▅▃▂▂  0:14 •  17:54 ▘
+
+                                       AK  ▗ Alex Kim                                               ▖
+                                           ▐ @You can you check the 80×24 layout? 👩‍💻 中文 names fit ▌
+                                           ▐ too.                                             17:55 ▘
+                                    ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+                                       +  ☻  ▐ Message Omarchy Lab                                             ▌ ▐ ● ▌
+                                               Enter sends · Shift+Enter adds a line · Esc goes back

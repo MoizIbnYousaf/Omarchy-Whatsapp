@@ -102,6 +102,93 @@ class SetupTests(unittest.TestCase):
         result = subprocess.run(["sh", str(REPOSITORY / "managed/omawhatsapp"), *arguments],
                                 env=environment, capture_output=True, text=True, check=True)
         self.assertEqual(result.stdout.splitlines(), arguments)
+        terminal = subprocess.run(["sh", str(REPOSITORY / "managed/whatsapp-tui"), "--demo", "--help"],
+                                  env=environment, capture_output=True, text=True, check=True)
+        self.assertEqual(terminal.stdout.splitlines(), ["tui", "--demo", "--help"])
+
+    def test_terminal_launcher_runs_only_a_node_no_other_user_can_change(self) -> None:
+        launcher = REPOSITORY / "scripts/omawhatsapp-tui"
+        spec = importlib.util.spec_from_loader("terminal_launcher_trust", SourceFileLoader("terminal_launcher_trust", str(launcher)))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        mine = self.root / "mine"
+        shared = self.root / "shared"
+        for folder in (mine, shared):
+            folder.mkdir(mode=0o700)
+            program = folder / "node"
+            program.write_text("#!/bin/sh\n")
+            program.chmod(0o700)
+        shared.chmod(0o777)
+        with mock.patch.object(module.shutil, "which", return_value=str(mine / "node")):
+            self.assertEqual(module.trusted_program("node"), str(mine / "node"))
+        # A node in a folder anyone can write is refused, not run.
+        with mock.patch.object(module.shutil, "which", return_value=str(shared / "node")):
+            with self.assertRaises(RuntimeError):
+                module.trusted_program("node")
+        # So is a trusted name that links into one.
+        link = mine / "linked-node"
+        link.symlink_to(shared / "node")
+        with mock.patch.object(module.shutil, "which", return_value=str(link)):
+            with self.assertRaises(RuntimeError):
+                module.trusted_program("node")
+        (mine / "node").chmod(0o722)
+        self.assertFalse(module.trusted_path(mine / "node"))
+        shared.chmod(0o700)
+
+    def test_terminal_launcher_runs_locked_node_client_with_the_package_helper(self) -> None:
+        launcher = REPOSITORY / "scripts/omawhatsapp-tui"
+        spec = importlib.util.spec_from_loader("terminal_launcher", SourceFileLoader("terminal_launcher", str(launcher)))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        calls = []
+
+        def run(command, **options):
+            calls.append(command)
+            if "ci" in command:
+                (Path(options["cwd"]) / "node_modules").mkdir(exist_ok=True)
+            elif "--out" in command:
+                out = Path(command[command.index("--out") + 1])
+                (out / "shared").mkdir(exist_ok=True)
+            return subprocess.CompletedProcess(command, 0)
+
+        which = {"node": "/synthetic/node", "npm": "/synthetic/npm"}
+        with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": str(self.root / "terminal-cache")}), \
+                mock.patch.object(module, "trusted_program", side_effect=which.get), \
+                mock.patch.object(module.subprocess, "check_output", return_value="v24.11.0\n"), \
+                mock.patch.object(module.subprocess, "run", side_effect=run), \
+                mock.patch.object(sys, "argv", [str(launcher), "--setup"]), \
+                mock.patch("builtins.print"):
+            module.main()
+            # Running needs only the library: development tools come with --dev.
+            self.assertIn(["/synthetic/npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error", "--omit=dev"], calls)
+            # `mcp` takes no other arguments.
+            with mock.patch.object(sys, "argv", [str(launcher), "--demo", "mcp"]), mock.patch("sys.stderr"):
+                with self.assertRaises(SystemExit) as refused:
+                    module.main()
+                self.assertEqual(refused.exception.code, 2)
+            # A second launch with no source change reuses the stamped digest.
+            stamp = self.root / "terminal-cache/omawhatsapp-terminal/stamp.json"
+            self.assertTrue(stamp.is_file())
+            with mock.patch.object(sys, "argv", [str(launcher), "--demo", "--demo-large"]), \
+                    mock.patch.object(sys.stdin, "isatty", return_value=True), \
+                    mock.patch.object(sys.stdout, "isatty", return_value=True), \
+                    mock.patch.object(module.os, "execve", side_effect=SystemExit(0)) as execute:
+                with self.assertRaises(SystemExit):
+                    module.main()
+            executable, arguments, environment = execute.call_args.args
+            self.assertEqual(executable, "/synthetic/node")
+            # The young generation's size is a Node flag on the command line, never set in-process.
+            self.assertEqual(arguments[2], "--max-semi-space-size=32")
+            self.assertTrue(arguments[3].endswith("/src/main.ts"))
+            self.assertEqual(arguments[4:], ["--demo", "--demo-large"])
+            self.assertTrue(environment["OMAW_TUI_HELPER"].endswith("/bin/omawhatsapp"))
+            self.assertNotIn("NODE_PATH", environment)
+            # Node older than 24 is refused before anything is installed or run.
+            with mock.patch.object(module.subprocess, "check_output", return_value="v22.1.0\n"), \
+                    mock.patch.object(sys, "argv", [str(launcher), "--demo"]), \
+                    mock.patch("sys.stderr"):
+                with self.assertRaises(SystemExit):
+                    module.main()
 
     def test_managed_install_defers_setup_and_teardown_without_mutating(self) -> None:
         (self.checkout / "managed-install.json").write_text(

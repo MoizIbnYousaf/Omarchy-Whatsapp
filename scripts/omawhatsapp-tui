@@ -1,0 +1,275 @@
+#!/usr/bin/python3
+"""Run the optional terminal client (vercel-labs/tui on Node 24) from explicitly installed, locked dependencies."""
+import argparse
+import fcntl
+import hashlib
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import json
+import time
+
+NODE_MAJOR = 24
+# Flags the app itself answers without a terminal.
+HEADLESS = {"--help", "-h", "--bench", "--self-check", "mcp"}
+NATIVE = "bin/omawhatsapp-tui"
+
+
+def private_directory(path):
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise RuntimeError("Terminal cache must be an owned private directory: " + str(path))
+
+
+def trusted_path(path):
+    """Whether no other user could have changed `path`: it, and every folder above it, belongs to
+    root or to us, and none is writable by others (a sticky folder like /tmp aside, whose entries
+    are checked in turn), nor by a group other than ours."""
+    groups = {0, os.getgid(), *os.getgroups()}
+    current = Path(path)
+    while True:
+        try:
+            info = current.lstat()
+        except OSError:
+            return False
+        if info.st_uid not in (0, os.getuid()):
+            return False
+        sticky = stat.S_ISDIR(info.st_mode) and info.st_mode & stat.S_ISVTX
+        if info.st_mode & stat.S_IWOTH and not sticky:
+            return False
+        if info.st_mode & stat.S_IWGRP and info.st_gid not in groups and not sticky:
+            return False
+        if current.parent == current:
+            return True
+        current = current.parent
+
+
+def trusted_program(name):
+    """`name` as PATH finds it, only if it and what it links to are trusted_path; else None. The
+    path found is what runs, so a version manager's shim still sees its own name."""
+    found = shutil.which(name)
+    if not found:
+        return None
+    found = os.path.abspath(found)
+    if not trusted_path(found) or not trusted_path(os.path.realpath(found)):
+        raise RuntimeError(f"{name} at {found} could be changed by another user; the terminal client will not run it. "
+                           f"Put a {name} only you and root can change first on PATH.")
+    return found
+
+
+def node_version(node):
+    text = subprocess.check_output([node, "--version"], text=True).strip()
+    match = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)\S*", text)
+    if not match:
+        raise RuntimeError("Unrecognised Node.js version: " + text)
+    return tuple(int(part) for part in match.groups())
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def native_ready(runtime):
+    binary, marker = runtime / NATIVE, runtime / (NATIVE + ".ok")
+    try:
+        return binary.is_file() and marker.read_text() == sha256(binary)
+    except OSError:
+        return False
+
+
+def build_native(runtime, node, env):
+    """Compile with scriptc to a temporary file, and put it in place only once its payload check passes."""
+    binary = runtime / NATIVE
+    marker = runtime / (NATIVE + ".ok")
+    building = runtime / (NATIVE + ".building")
+    marker.unlink(missing_ok=True)
+    building.unlink(missing_ok=True)
+    binary.parent.mkdir(mode=0o700, exist_ok=True)
+    # The real path: the installer only runs when invoked as itself, not through the symlink.
+    installer = (runtime / "node_modules").resolve() / "scriptc/scripts/install-native.mjs"
+    # npm runs no install scripts here (--ignore-scripts); scriptc's own
+    # installer only links the platform CLI npm already fetched from the lockfile.
+    subprocess.run([node, str(installer)], cwd=installer.parent.parent, check=True, env=env)
+    subprocess.run([str(runtime / "node_modules/.bin/scriptc"), "build", "native/main.ts", "-o", str(building)],
+                   cwd=runtime, check=True, env=env, stdout=subprocess.DEVNULL)
+    for leftover in binary.parent.glob("*.ll"):
+        leftover.unlink()
+    check = subprocess.run([str(building), "--self-check"], cwd=runtime, env=env, capture_output=True, text=True, timeout=120)
+    if check.returncode != 0 or check.stdout.strip() != "self-check ok":
+        building.unlink(missing_ok=True)
+        raise RuntimeError("the native build failed its payload self-check: " + (check.stdout + check.stderr).strip()[:300])
+    # A running binary is never overwritten in place: the new one replaces it atomically.
+    os.replace(building, binary)
+    marker.write_text(sha256(binary))
+
+
+def source_digest(files, plugin_files, source, cache):
+    """The app's content digest. Unchanged files (path, size, mtime) reuse the last digest instead of
+    reading everything again, so a launch with nothing new stays fast."""
+    signature = hashlib.sha256()
+    for file in [*plugin_files, *files]:
+        info = file.stat()
+        signature.update(f"{file}\0{info.st_size}\0{info.st_mtime_ns}\n".encode())
+    stamp = cache / "stamp.json"
+    try:
+        saved = json.loads(stamp.read_text())
+        if saved.get("signature") == signature.hexdigest() and re.fullmatch(r"[0-9a-f]{64}", saved.get("digest", "")):
+            return saved["digest"]
+    except (OSError, ValueError, AttributeError):
+        pass
+    digest = hashlib.sha256()
+    # The desktop's renderer-independent models are staged as ES modules, so they are part of the app.
+    for file in plugin_files:
+        digest.update(file.name.encode()); digest.update(file.read_bytes())
+    for file in files:
+        digest.update(str(file.relative_to(source)).encode()); digest.update(file.read_bytes())
+    value = digest.hexdigest()
+    # A unique name: two launches at once each write their own file, and the last rename wins.
+    handle, temporary = tempfile.mkstemp(prefix=".stamp-", suffix=".tmp", dir=cache)
+    try:
+        with os.fdopen(handle, "w") as out:
+            out.write(json.dumps({"signature": signature.hexdigest(), "digest": value}))
+        os.replace(temporary, stamp)
+    except OSError:
+        Path(temporary).unlink(missing_ok=True)
+    return value
+
+
+def clean_cache(cache, keep, days=14):
+    """Removes app and dependency folders unused for two weeks; the ones this launch uses stay."""
+    cutoff = time.time() - days * 86400
+    for path in cache.iterdir():
+        if path in keep or not path.name.startswith(("app-", "deps-")) or path.is_symlink() or not path.is_dir():
+            continue
+        try:
+            if path.stat().st_mtime < cutoff:
+                shutil.rmtree(path)
+        except OSError:
+            pass
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Other flags (--demo-large, --agent, --bench, --self-check, mcp) pass through to the app.")
+    parser.add_argument("--setup", action="store_true", help="Explicitly install the lockfile's terminal dependencies with npm")
+    parser.add_argument("--native", action="store_true", help="With --setup: also compile a native binary with scriptc (optional; falls back to Node)")
+    parser.add_argument("--dev", action="store_true", help="With --setup: also install the type checker and compiler that --test and --native need")
+    parser.add_argument("--node", action="store_true", help="Run on Node even when a native build is ready")
+    parser.add_argument("--demo", action="store_true", help="Use synthetic data only; never access WhatsApp or account state")
+    parser.add_argument("--test", action="store_true", help="Run type checks and synthetic terminal tests")
+    args, passthrough = parser.parse_known_args()
+    if args.native and not args.setup:
+        parser.error("--native builds during setup: omawhatsapp tui --setup --native")
+    if args.dev and not args.setup:
+        parser.error("--dev installs during setup: omawhatsapp tui --setup --dev")
+    # `mcp` is a mode of its own: the MCP side of a running `--demo --agent` app, with no flags.
+    if "mcp" in passthrough and (passthrough != ["mcp"] or args.demo or args.setup or args.test or args.node):
+        parser.error("`omawhatsapp tui mcp` takes no other arguments.")
+    dev = args.dev or args.native
+    root = Path(__file__).resolve().parents[1]
+    source = root / "tui"
+    node = trusted_program("node")
+    if not node:
+        parser.error(f"The optional terminal client needs Node.js {NODE_MAJOR} or newer. The desktop app works without it.")
+    version = node_version(node)
+    if version[0] < NODE_MAJOR:
+        parser.error(f"Node.js {NODE_MAJOR} or newer is required; found {'.'.join(map(str, version))}.")
+    locked = (source / "package.json").read_bytes() + (source / "package-lock.json").read_bytes()
+    dep_key = hashlib.sha256(locked + f"{platform.system()}/{platform.machine()}/node{version[0]}".encode()).hexdigest()[:24]
+    files = [source / name for name in ("package.json", "package-lock.json", "tsconfig.json", "scripts/gen-shared.mjs")]
+    for folder in ("src", "tests", "shared-types", "native"):
+        files += sorted(path for path in (source / folder).rglob("*") if path.is_file())
+    plugin = root / "plugins/omawhatsapp"
+    catalog = root / "bin/shortcuts.json"
+    base = Path(os.environ.get("XDG_CACHE_HOME", ""))
+    if not base.is_absolute():
+        base = Path.home() / ".cache"
+    cache = base / "omawhatsapp-terminal"
+    private_directory(cache)
+    digest = source_digest(files, [*sorted(plugin.glob("*.js")), catalog], source, cache)
+    deps = cache / ("deps-" + dep_key)
+    runtime = cache / ("app-" + digest[:24] + "-" + dep_key)
+    env = dict(os.environ, OMAW_TUI_HELPER=str(root / "bin/omawhatsapp"))
+    # Nothing from the shell may load code into Node: no preloaded modules, no module search path.
+    for name in ("NODE_OPTIONS", "NODE_PATH", "NODE_REPL_EXTERNAL_MODULE"):
+        env.pop(name, None)
+    with (cache / "setup.lock").open("a") as lock:
+        os.chmod(lock.name, 0o600)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if args.setup:
+            npm = trusted_program("npm")
+            if not npm:
+                parser.error("Setup needs npm, which ships with Node.js.")
+            private_directory(deps)
+            (deps / "ready").unlink(missing_ok=True)
+            for name in ("package.json", "package-lock.json"):
+                shutil.copyfile(source / name, deps / name)
+            # Running needs only the tui library; the type checker and compiler come with --dev.
+            subprocess.run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error",
+                            *([] if dev else ["--omit=dev"])], cwd=deps, check=True)
+            (deps / "ready").write_text(dep_key + (":dev" if dev else ""))
+        ready = (deps / "ready").read_text() if (deps / "ready").is_file() else ""
+        if ready.split(":")[0] != dep_key:
+            parser.error("Terminal dependencies are not set up for this version. Run: omawhatsapp tui --setup")
+        if args.test and not ready.endswith(":dev"):
+            parser.error("Tests need the development tools. Run: omawhatsapp tui --setup --dev")
+        if not runtime.exists():
+            with tempfile.TemporaryDirectory(prefix=".app-", dir=cache) as temporary:
+                stage = Path(temporary) / "runtime"; stage.mkdir(mode=0o700)
+                for file in files:
+                    target = stage / file.relative_to(source)
+                    target.parent.mkdir(parents=True, exist_ok=True); shutil.copyfile(file, target)
+                (stage / "node_modules").symlink_to(deps / "node_modules", target_is_directory=True)
+                subprocess.run([node, str(stage / "scripts/gen-shared.mjs"), "--plugin", str(plugin),
+                                "--catalog", str(catalog), "--out", str(stage)], check=True)
+                stage.rename(runtime)
+        private_directory(runtime)
+        os.utime(runtime)
+        os.utime(deps)
+        clean_cache(cache, {runtime, deps})
+        if args.native:
+            try:
+                build_native(runtime, node, env)
+                print("Native build ready and self-checked.")
+            except (OSError, RuntimeError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+                print("OmaWhatsApp terminal: native build unavailable (" + str(error) + "); Node is used instead.", file=sys.stderr)
+    if args.test:
+        subprocess.run([node, "node_modules/typescript/bin/tsc", "--noEmit", "-p", "tsconfig.json"], cwd=runtime, check=True, env=env)
+        return subprocess.run([node, "--disable-warning=ExperimentalWarning", "--test", "--test-concurrency=1",
+                               "tests/**/*.test.ts"], cwd=runtime, env=env).returncode
+    if args.setup:
+        print("Terminal dependencies ready. Launch: omawhatsapp tui (or omawhatsapp tui --demo)")
+        return 0
+    app_args = (["--demo"] if args.demo else []) + passthrough
+    if not HEADLESS.intersection(app_args) and (not sys.stdin.isatty() or not sys.stdout.isatty()):
+        parser.error("Run this client in an interactive terminal; use --test for synthetic checks.")
+    if not args.node and native_ready(runtime):
+        binary = str(runtime / NATIVE)
+        os.execve(binary, [binary, *app_args], env)
+    # A larger young generation: a page of 160 laid-out messages survives one collection instead
+    # of several short ones, which keeps frames under 4 ms while paging through long chats. It
+    # grows only as needed; an idle app stays small. (A command-line flag: the native build has
+    # no V8 to set it on.)
+    semi = os.environ.get("OMAWHATSAPP_SEMI_SPACE_MB", "")
+    semi = semi if semi.isdigit() and 1 <= int(semi) <= 512 else "32"
+    os.execve(node, [node, "--disable-warning=ExperimentalWarning", f"--max-semi-space-size={semi}",
+                     str(runtime / "src/main.ts"), *app_args], env)
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        print("OmaWhatsApp terminal: " + str(error), file=sys.stderr)
+        raise SystemExit(1)

@@ -1,0 +1,10 @@
+# A dark navy theme with a crimson accent, in the manner of CS50's.
+background = "#14141f"
+foreground = "#e6e6f0"
+accent = "#a51c30"
+red = "#a51c30"
+green = "#5fb760"
+yellow = "#e0b343"
+blue = "#5a7bd6"
+magenta = "#a46ad8"
+cyan = "#4fb0c6"

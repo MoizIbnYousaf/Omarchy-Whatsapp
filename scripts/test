@@ -171,6 +171,25 @@ if rg -n 'QtWebEngine|WebEngineView|WebView|node_modules|Electron' \
   exit 1
 fi
 
+# The terminal client's suite is part of this gate wherever Node.js 24 or newer is installed,
+# with the hostile-file checks run through the worker built above. Its locked dependencies are set
+# up once with: python3 scripts/omawhatsapp-tui --setup --dev (never from here: no network).
+node_major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
+if (( node_major >= 24 )); then
+  OMAWHATSAPP_MEDIA_WORKER_IMPORTS="$inputs_import_root" python3 scripts/omawhatsapp-tui --test || {
+    echo "test: the terminal client's suite failed (first set it up with: python3 scripts/omawhatsapp-tui --setup --dev)" >&2
+    exit 1
+  }
+  # The same check a native build must pass before it is used: the demo's exact write payloads.
+  self_check=$(python3 scripts/omawhatsapp-tui --self-check 2>&1 | tail -n 1)
+  [[ $self_check == "self-check ok" ]] || {
+    echo "test: the terminal client's self-check failed: $self_check" >&2
+    exit 1
+  }
+else
+  echo "test: Node.js 24 or newer is not installed; the terminal client's suite did not run" >&2
+fi
+
 if [[ -v leftovers_before ]]; then
   leftovers=$(LC_ALL=C comm -13 <(printf '%s\n' "$leftovers_before") <(checkout_leftovers))
   [[ -z $leftovers ]] || {
