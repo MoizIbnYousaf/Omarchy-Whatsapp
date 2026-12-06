@@ -245,7 +245,9 @@ class AppLockTests(unittest.TestCase):
     def test_popups_are_generic_while_locked_whatever_the_level(self) -> None:
         content = {"preview": {"summary": "Design team", "body": "Sam: hello"},
                    "sender": {"summary": "Design team", "body": "Sam: 1 new message"}}
-        self.backend.set_notifications(True, None)
+        # Turning popups on needs notify-send, which a test machine need not have.
+        with mock.patch.object(self.backend, "_notify_send_ready", return_value=True):
+            self.backend.set_notifications(True, None)
         self.backend.set_notifications(content="preview", confirmed=True)
         self.assertEqual(self.backend._notification_content(content), ("Design team", "Sam: hello"))
         self.backend.app_lock("set", PIN)
