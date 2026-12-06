@@ -20,6 +20,8 @@ TestCase {
     service.statusReady = true
     service.statusAccount = "work"
     service.offlineMode = false
+    // A status answer has said there is no app lock, as a ready app's has.
+    service.appLockKnown = true
     service.chats = [{
       account: "work", jid: target.jid, name: "Synthetic", kind: "dm",
       unread: unread, notification_unread: unread, preview: "", timestamp: 1
@@ -236,4 +238,15 @@ TestCase {
     service.dropdownConversationVisible = true
     verify(service.readOpenChatIfUnread(service.chats[0]))
   }
+
+  function test_a_locked_app_reads_nothing_until_unlocked() {
+    var service = openService(2)
+    service.appLockEnabled = true
+    verify(service.lockApp())
+    verify(!service.readOpenChatIfUnread(service.chats[0]), "behind the lock the chat is not being read")
+    wait(200)
+    compare(service.activeReadMark, null)
+    compare(service.chats[0].unread, 2)
+  }
+
 }

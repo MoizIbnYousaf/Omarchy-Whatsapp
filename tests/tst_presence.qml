@@ -85,7 +85,18 @@ TestCase {
     service.selectedChatAccount = "work"
     service.selectedChatKind = "dm"
     service.selectedChatJid = alice
+    // A status answer has said there is no app lock, as a ready app's has.
+    service.appLockKnown = true
     return service
+  }
+
+  function test_the_app_lock_keeps_the_account_offline() {
+    var service = createService()
+    service.setPresenceFocus("app", true)
+    verify(service.presenceActive)
+    service.appLockEnabled = true
+    verify(service.lockApp())
+    verify(!service.presenceActive, "nobody is shown online behind the lock")
   }
 
   function finish(process, payload) {
