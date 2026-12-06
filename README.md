@@ -53,11 +53,10 @@ chat sends no sender receipt by default. A separate per-account opt-in
 requests receipts with wacli 0.19.0+; WhatsApp privacy settings still apply. Screenshots and tests use synthetic demo data
 only. See [privacy](docs/PRIVACY.md).
 
-**App lock & safe link confirmation.** Set a local App Lock PIN under
+**App lock.** Set a local App Lock PIN under
 Settings → Reading & privacy (stored as a salted PBKDF2-SHA256 hash in
 `preferences.json`, auto-locking when the window closes, with a **Lock**
-button for immediate locking). External links, map locations, and external
-files prompt for confirmation with the full target before opening.
+button for immediate locking).
 
 **Ready for your agent.** An agent skill and an MCP server with 46 tools let
 Claude Code and other agents read and act on WhatsApp for you. Tools that

@@ -692,19 +692,8 @@ Item {
     else if (!demoMode && service && service.appLockEnabled) service.lockApp()
   }
 
-  property bool externalConfirmOpen: false
-  property string externalConfirmTarget: ""
-  property bool externalConfirmIsFile: false
   property bool appLockSetupOpen: false
   property string appLockSetupError: ""
-
-  function confirmOpenExternal(target, isFile) {
-    var value = String(target || "")
-    if (value === "" || value === "__demo__") return
-    externalConfirmTarget = value
-    externalConfirmIsFile = isFile === true
-    externalConfirmOpen = true
-  }
 
   function openAppLockSetup() {
     appLockSetupError = ""
@@ -2178,7 +2167,7 @@ Item {
       }
     }
     if (index >= 0) mediaViewer.openAt(index)
-    else if (value !== "__demo__") root.confirmOpenExternal(value, true)
+    else if (value !== "__demo__") Quickshell.execDetached(["/usr/bin/xdg-open", value])
   }
 
   function requestTimelinePlayback(messageId) {
@@ -4321,7 +4310,6 @@ Item {
 
             MessageBubble {
               id: renderedMessage
-              confirmOpenUrl: function(url) { root.confirmOpenExternal(url, false) }
               anchors.top: unreadDivider.bottom
               timeFormat: root.timeFormat
               // Picking messages: the bubbles make room for the check circles.
@@ -6511,7 +6499,6 @@ Item {
         onCloseRequested: root.mediaBrowserOpen = false
         onKindRequested: function(kind) { root.openMediaBrowser(kind) }
         onOpenMediaRequested: function(item, gallery) { root.openBrowserMedia(item, gallery) }
-        onOpenUrlRequested: function(url) { root.confirmOpenExternal(url, false) }
         onOpenDocumentRequested: function(item) { root.openMediaExternal(String(item.local_path || "")) }
         onDownloadRequested: function(item) {
           if (!root.demoMode && root.service) root.service.downloadMedia(root.currentChatRef(), item, "app")
@@ -6584,81 +6571,6 @@ Item {
         fontFamily: root.fontFamily
         onOpenExternalRequested: function(path) { root.openMediaExternal(path) }
         onSaveRequested: function(item) { root.saveMediaAs(item) }
-      }
-
-      Rectangle {
-        id: externalConfirmOverlay
-        objectName: "externalConfirmOverlay"
-        visible: root.externalConfirmOpen
-        anchors.fill: parent
-        z: 90
-        color: Qt.rgba(0, 0, 0, 0.55)
-        MouseArea { anchors.fill: parent }
-        Rectangle {
-          anchors.centerIn: parent
-          width: Math.min(parent.width - Style.space(48), Style.space(460))
-          height: externalConfirmColumn.implicitHeight + Style.space(32)
-          radius: Style.cornerRadius * 1.4
-          color: root.background
-          border.width: 1
-          border.color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.16)
-          Column {
-            id: externalConfirmColumn
-            anchors.fill: parent
-            anchors.margins: Style.space(16)
-            spacing: Style.space(12)
-            Text {
-              textFormat: Text.PlainText
-              width: parent.width
-              text: root.externalConfirmIsFile ? "Open external file?" : "Open external link?"
-              color: root.foreground
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.title
-              font.weight: Font.DemiBold
-            }
-            Text {
-              textFormat: Text.PlainText
-              width: parent.width
-              wrapMode: Text.WrapAnywhere
-              maximumLineCount: 4
-              elide: Text.ElideMiddle
-              text: root.externalConfirmTarget
-              color: root.dim
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.caption
-            }
-            Row {
-              anchors.right: parent.right
-              spacing: Style.space(10)
-              Button {
-                text: "Cancel"
-                foreground: root.foreground
-                accent: root.accent
-                fontFamily: root.fontFamily
-                bordered: true
-                onClicked: {
-                  root.externalConfirmOpen = false
-                  root.externalConfirmTarget = ""
-                }
-              }
-              Button {
-                text: "Open"
-                foreground: root.foreground
-                accent: root.accent
-                fontFamily: root.fontFamily
-                bordered: true
-                onClicked: {
-                  var target = root.externalConfirmTarget
-                  var isFile = root.externalConfirmIsFile
-                  root.externalConfirmOpen = false
-                  root.externalConfirmTarget = ""
-                  if (isFile) Quickshell.execDetached(["/usr/bin/xdg-open", target])
-                  else Qt.openUrlExternally(target)
-                }
-              }
-            }
-          }
-        }
       }
 
       Rectangle {
