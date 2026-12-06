@@ -3121,12 +3121,14 @@ class BackendTests(unittest.TestCase):
             {"read_on_reply": False, "show_online": False, "notify_reply": True,
              "bar_icon_status": True, "enter_sends": True,
              "show_avatars": True, "auto_refresh_avatars": False,
-             "rail_density": "comfortable", "rail_width": 0},
+             "rail_density": "comfortable", "rail_width": 0,
+             "app_lock_timeout": 15},
         )
         updated = self.backend.settings({
             "read_on_reply": False, "enter_sends": False,
             "show_avatars": False, "auto_refresh_avatars": False,
             "rail_density": "compact", "bar_icon_status": False,
+            "app_lock_timeout": 0,
         })
         self.assertFalse(updated["read_on_reply"])
         self.assertEqual(updated["rail_density"], "compact")
@@ -3135,8 +3137,10 @@ class BackendTests(unittest.TestCase):
         self.assertFalse(status["show_avatars"])
         self.assertFalse(status["bar_icon_status"])
         self.assertEqual(status["rail_density"], "compact")
+        self.assertEqual(status["app_lock_timeout"], 0)
         for bad in ({"read_on_reply": "yes"}, {"rail_density": "tiny"},
-                    {"enter_sends": 1}, {"bar_icon_status": "off"}):
+                    {"enter_sends": 1}, {"bar_icon_status": "off"},
+                    {"app_lock_timeout": 5}, {"app_lock_timeout": True}):
             with self.assertRaisesRegex(backend_module.OmaWhatsAppError, "unsupported value"):
                 self.backend.settings(bad)
         self.assertFalse(self.backend.settings()["read_on_reply"],

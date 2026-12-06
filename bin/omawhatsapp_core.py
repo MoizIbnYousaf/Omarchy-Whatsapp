@@ -9,6 +9,7 @@ import fcntl
 import hashlib
 import hmac
 import json
+import math
 import mimetypes
 import os
 from pathlib import Path
@@ -22,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 from typing import Any, Iterator, Sequence
 from urllib.parse import parse_qsl, quote, unquote, urlparse
 
@@ -670,6 +672,18 @@ WACLI_REPLY_MARGIN = (0.5, 5.0)
 # Sync answers a delegated request up to this much, or a tenth of the budget,
 # before wacli's deadline (upstream's sendDelegateReplyMargin).
 WACLI_DELEGATE_REPLY_MARGIN = 0.5
+# The app lock's verifier: owner-only helper state, salted scrypt (32 MiB),
+# five free attempts, then a doubling wait from 30 s up to an hour.
+APP_LOCK_FILE = "app-lock.json"
+MAX_APP_LOCK_STATE = 4096
+APP_LOCK_SCRYPT_COST = 2 ** 15
+APP_LOCK_SCRYPT_COSTS = (2 ** 15,)
+APP_LOCK_SCRYPT_MAXMEM = 64 * 1024 * 1024
+APP_LOCK_MIN = 4
+APP_LOCK_MAX = 64
+APP_LOCK_FREE_ATTEMPTS = 5
+APP_LOCK_BACKOFF_FIRST = 30
+APP_LOCK_BACKOFF_MAX = 3600
 # Fixed private-mode errors. Builds before omawhatsapp.3 print only the first.
 WACLI_PRIVATE_FAILED = "Private WhatsApp command failed."
 WACLI_NOT_SENT = "Private WhatsApp command was not sent."
@@ -2095,14 +2109,6 @@ class Backend:
         # choice, as Settings would save it with the whole published map.
         shortcuts = adopt_shortcut_defaults(saved_shortcuts(value.get("shortcuts")),
                                             ui_preference(value, "enter_sends"))
-        raw_lock = value.get("app_lock")
-        app_lock: dict[str, str] = {}
-        if isinstance(raw_lock, dict):
-            salt_hex = raw_lock.get("salt")
-            hash_hex = raw_lock.get("hash")
-            if (isinstance(salt_hex, str) and len(salt_hex) == 32
-                    and isinstance(hash_hex, str) and len(hash_hex) == 64):
-                app_lock = {"salt": salt_hex, "hash": hash_hex}
         return {
             "version": PREFERENCES_VERSION,
             "show_unread_count": value.get("show_unread_count") is not False,
@@ -2131,7 +2137,6 @@ class Backend:
                 "agents": isinstance(value.get("setup"), dict)
                 and value["setup"].get("agents") is True,
             },
-            "app_lock": app_lock,
             "stores": stores,
         }
 
@@ -2284,65 +2289,135 @@ class Backend:
             "shortcuts": value.get("shortcuts", {}),
             **{name: ui_preference(value, name) for name in UI_PREFERENCES},
             "auto_download_media": self.auto_download_media(),
-            "app_lock_enabled": bool(value.get("app_lock")),
+            **self._app_lock_summary(),
+        }
+
+    # The app lock: a privacy screen over the app and the bar dropdown. Its
+    # verifier lives in owner-only helper state (never preferences.json, which
+    # Settings reads whole), as salted scrypt. Wrong guesses are throttled with
+    # a persisted backoff. It is not encryption: anyone with this session can
+    # still read the local mirror, run the helper or remove this file.
+    def _app_lock_state(self) -> dict[str, Any]:
+        raw = self._read_state_json(APP_LOCK_FILE, MAX_APP_LOCK_STATE, {})
+        if not isinstance(raw, dict):
+            return {}
+        salt, digest = raw.get("salt"), raw.get("hash")
+        cost = raw.get("n")
+        if not (isinstance(salt, str) and re.fullmatch(r"[0-9a-f]{32}", salt)
+                and isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)
+                and cost in APP_LOCK_SCRYPT_COSTS):
+            return {}
+        failures = raw.get("failures")
+        retry_at = raw.get("retry_at")
+        return {
+            "salt": salt, "hash": digest, "n": cost,
+            "failures": failures if isinstance(failures, int) and not isinstance(failures, bool)
+            and 0 <= failures <= 10_000 else 0,
+            "retry_at": float(retry_at) if isinstance(retry_at, (int, float))
+            and not isinstance(retry_at, bool) and retry_at >= 0 else 0.0,
+            "locked": raw.get("locked") is True,
+        }
+
+    def _app_lock_write(self, state: dict[str, Any]) -> None:
+        self._write_state_json(APP_LOCK_FILE, {"version": 1, "kdf": "scrypt", **state} if state else {},
+                               MAX_APP_LOCK_STATE)
+
+    @staticmethod
+    def _app_lock_digest(pin: str, salt: str, cost: int) -> str:
+        return hashlib.scrypt(pin.encode("utf-8"), salt=bytes.fromhex(salt), n=cost,
+                              r=8, p=1, maxmem=APP_LOCK_SCRYPT_MAXMEM, dklen=32).hex()
+
+    @staticmethod
+    def _app_lock_retry_after(state: dict[str, Any], now: float) -> int:
+        wait = float(state.get("retry_at") or 0) - now
+        # A clock set back never stretches a wait past the longest backoff.
+        return max(0, min(APP_LOCK_BACKOFF_MAX, math.ceil(wait)))
+
+    def _app_lock_summary(self) -> dict[str, Any]:
+        state = self._app_lock_state()
+        return {
+            "app_lock_enabled": bool(state),
+            "app_lock_locked": bool(state) and state["locked"],
+            "app_lock_retry_after": self._app_lock_retry_after(state, time.time()) if state else 0,
         }
 
     @staticmethod
-    def _hash_pin(pin: str, salt_hex: str) -> str:
-        return hashlib.pbkdf2_hmac(
-            "sha256", pin.encode("utf-8"), bytes.fromhex(salt_hex), 200_000
-        ).hex()
+    def _app_lock_new_pin(pin: Any) -> str:
+        if not isinstance(pin, str) or not APP_LOCK_MIN <= len(pin) <= APP_LOCK_MAX \
+                or any(unicodedata.category(char) in ("Cc", "Cf", "Zl", "Zp") for char in pin) \
+                or pin != pin.strip():
+            raise OmaWhatsAppError(
+                f"Choose a PIN or passcode of {APP_LOCK_MIN} to {APP_LOCK_MAX} characters.")
+        return pin
 
-    @classmethod
-    def _verify_pin(cls, pin: Any, app_lock: dict[str, Any]) -> bool:
-        if not isinstance(pin, str) or not isinstance(app_lock, dict):
-            return False
-        salt_hex = app_lock.get("salt")
-        hash_hex = app_lock.get("hash")
-        if not isinstance(salt_hex, str) or not isinstance(hash_hex, str):
-            return False
-        try:
-            computed = cls._hash_pin(pin, salt_hex)
-        except ValueError:
-            return False
-        return hmac.compare_digest(computed, hash_hex)
+    def _app_lock_check(self, state: dict[str, Any], pin: Any, now: float) -> tuple[bool, int]:
+        """Check a PIN against the verifier, honouring and updating the backoff.
+
+        Returns (verified, retry_after). Runs under the app-lock state lock.
+        """
+        wait = self._app_lock_retry_after(state, now)
+        if wait > 0:
+            return False, wait
+        ok = isinstance(pin, str) and 0 < len(pin) <= APP_LOCK_MAX and hmac.compare_digest(
+            self._app_lock_digest(pin, state["salt"], state["n"]), state["hash"])
+        if ok:
+            state.update(failures=0, retry_at=0.0)
+        else:
+            failures = state["failures"] + 1
+            delay = 0 if failures < APP_LOCK_FREE_ATTEMPTS else min(
+                APP_LOCK_BACKOFF_MAX,
+                APP_LOCK_BACKOFF_FIRST * 2 ** min(16, failures - APP_LOCK_FREE_ATTEMPTS))
+            state.update(failures=failures, retry_at=now + delay if delay else 0.0)
+        self._app_lock_write(state)
+        return ok, self._app_lock_retry_after(state, now)
 
     def app_lock(self, action: Any, pin: Any = None, current_pin: Any = None) -> dict[str, Any]:
-        """Manage or verify the optional local UI app-lock PIN."""
-        action_name = str(action or "").strip()
-        prefs = self._preferences()
-        existing = prefs.get("app_lock") or {}
-        enabled = bool(existing)
-        if action_name == "status":
-            return {"ok": True, "kind": "app-lock", "enabled": enabled}
-        if action_name == "verify":
-            if not enabled:
-                raise OmaWhatsAppError("App lock is not enabled.")
-            if not isinstance(pin, str) or not (4 <= len(pin) <= 64):
-                return {"ok": True, "kind": "app-lock", "enabled": True, "verified": False}
-            return {
-                "ok": True,
-                "kind": "app-lock",
-                "enabled": True,
-                "verified": self._verify_pin(pin, existing),
-            }
-        if action_name == "set":
-            if not isinstance(pin, str) or not (4 <= len(pin) <= 64):
-                raise OmaWhatsAppError("Choose a PIN or passphrase between 4 and 64 characters.")
-            if enabled and not self._verify_pin(current_pin, existing):
-                raise OmaWhatsAppError("Current PIN is incorrect.")
-            salt_hex = secrets.token_hex(16)
-            digest = self._hash_pin(pin, salt_hex)
-            self._update_preferences(
-                lambda state: state.__setitem__("app_lock", {"salt": salt_hex, "hash": digest})
-            )
-            return {"ok": True, "kind": "app-lock", "enabled": True}
-        if action_name == "clear":
-            if enabled and not self._verify_pin(current_pin, existing):
-                raise OmaWhatsAppError("Current PIN is incorrect.")
-            self._update_preferences(lambda state: state.__setitem__("app_lock", {}))
-            return {"ok": True, "kind": "app-lock", "enabled": False}
-        raise OmaWhatsAppError("Unsupported app-lock action.")
+        """Set, change, remove, verify or engage the app lock.
+
+        Verification only ever happens here, never in the UI.
+        """
+        name = str(action or "").strip()
+        if name not in ("status", "set", "clear", "verify", "lock"):
+            raise OmaWhatsAppError("That app lock action is not supported.")
+        now = time.time()
+        with self._state_lock("app-lock.lock"):
+            state = self._app_lock_state()
+            if name == "status":
+                return {"ok": True, "kind": "app-lock", **self._app_lock_summary()}
+            if name == "lock":
+                if state and not state["locked"]:
+                    state["locked"] = True
+                    self._app_lock_write(state)
+                return {"ok": True, "kind": "app-lock", **self._app_lock_summary()}
+            if name == "set":
+                new_pin = self._app_lock_new_pin(pin)
+            if not state:
+                if name == "verify" or name == "clear":
+                    raise OmaWhatsAppError("App lock is not on.")
+            else:
+                verified, retry_after = self._app_lock_check(state, current_pin if name != "verify" else pin, now)
+                if not verified:
+                    if name == "verify":
+                        return {"ok": True, "kind": "app-lock", "verified": False,
+                                **self._app_lock_summary()}
+                    raise OmaWhatsAppError(
+                        f"Too many wrong PINs. Try again in {retry_after} s." if retry_after
+                        else "The current PIN is not right.")
+            if name == "verify":
+                state["locked"] = False
+                self._app_lock_write(state)
+                return {"ok": True, "kind": "app-lock", "verified": True,
+                        **self._app_lock_summary()}
+            if name == "clear":
+                self._app_lock_write({})
+                return {"ok": True, "kind": "app-lock", **self._app_lock_summary()}
+            salt = secrets.token_hex(16)
+            self._app_lock_write({
+                "n": APP_LOCK_SCRYPT_COST, "salt": salt,
+                "hash": self._app_lock_digest(new_pin, salt, APP_LOCK_SCRYPT_COST),
+                "failures": 0, "retry_at": 0, "locked": False,
+            })
+            return {"ok": True, "kind": "app-lock", **self._app_lock_summary()}
 
     def _sent_hint_key(self, jid: str, message_id: str) -> str:
         # WhatsApp message IDs can collide across chats, and a chat can be
@@ -4011,7 +4086,7 @@ class Backend:
             "shortcuts": preferences.get("shortcuts", {}),
             **{name: ui_preference(preferences, name) for name in UI_PREFERENCES},
             "auto_download_media": self.auto_download_media(),
-            "app_lock_enabled": bool(preferences.get("app_lock")),
+            **self._app_lock_summary(),
             "fts_enabled": current["fts_enabled"],
             "error": current["error"],
         }
@@ -4674,9 +4749,13 @@ class Backend:
         """The opt-in text to show now, or None for the generic popup.
 
         Read at display time, not when queued: turning notifications off or
-        lowering the level in between downgrades what is shown.
+        lowering the level in between downgrades what is shown. While the app
+        lock is engaged every popup is the generic one, whatever the level.
         """
         if not isinstance(content, dict):
+            return None
+        lock = self._app_lock_state()
+        if lock and lock["locked"]:
             return None
         settings = self._preferences()["notifications"]
         if not settings["enabled"]:
