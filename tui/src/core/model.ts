@@ -1,4 +1,5 @@
 import { chatKey as sharedChatKey, filterChats, unreadAnchorId } from "../../shared/AccountModel.js"
+import { parse as parsePresence, typingIn, type PresenceSnapshot } from "../../shared/PresenceModel.js"
 import { signedText } from "../../shared/ComposerModel.js"
 import { copyText } from "./clipboard.ts"
 import { PROGRAMS } from "./programs.ts"
@@ -40,7 +41,7 @@ export interface Chat {
   muted?: boolean
   mentioned?: boolean
   notification_unread?: number
-  /** Who is typing now: only the synthetic demo ever says. */
+  /** Who is typing now: the store's presence.json (as the desktop reads it), or the demo. */
   typing?: string
   members?: number
   phone?: string
@@ -341,6 +342,12 @@ export class Client {
   private refreshing = false
   /** A store change came during a refresh: one more refresh runs as soon as it ends. */
   private refreshAgain = false
+  /** Each store's presence snapshot (who is typing), by store directory. */
+  private presence = new Map<string, PresenceSnapshot>()
+  /** Which store each account lives in, from the helper's status reply. */
+  private accountStores = new Map<string, string>()
+  /** The wall clock in seconds, for presence times (wacli writes wall-clock seconds). */
+  wallSeconds = () => Math.floor(Date.now() / 1000)
   /** The account stores the quick look watches, from the helper's status reply. */
   storeDirs: string[] = []
   private closed = false
@@ -686,6 +693,8 @@ export class Client {
         const selected = this.state.selected
         const fresh = selected ? chats.find((chat) => chatKey(chat) === chatKey(selected)) : undefined
         this.set({ ...(fresh ? { selected: fresh } : {}), chats, chatsReady: true, chatsError: "", accounts, syncedAt: this.now() })
+        // The helper's rail knows nothing of typing: the presence snapshot puts it back.
+        this.decorateTyping()
       }
       const selected = this.state.selected
       // With no chat open, the home screen and the rail say what to do: no notice is needed.
@@ -714,6 +723,64 @@ export class Client {
    * could run, so it shows within a fraction of a second. A change during a refresh runs one
    * more after it; under a dialog, a write or the lock it waits for the poll as before.
    */
+  /** The helper's status accounts: which store each account's presence lives in. */
+  setAccountStores(accounts: unknown) {
+    this.accountStores.clear()
+    for (const account of Array.isArray(accounts) ? accounts.slice(0, 64) : []) {
+      if (!account || typeof account !== "object") continue
+      const name = String((account as Record<string, unknown>).account ?? "")
+      const store = String((account as Record<string, unknown>).store ?? "")
+      if (name && store.startsWith("/")) this.accountStores.set(name, store)
+    }
+    this.decorateTyping()
+  }
+
+  /** A store's presence.json changed: who is typing there now. */
+  applyPresence(store: string, text: string) {
+    if (this.demo) return
+    const snapshot = parsePresence(text)
+    if (snapshot) this.presence.set(store, snapshot)
+    else this.presence.delete(store)
+    this.decorateTyping()
+  }
+
+  /** The quick look's tick: a typing indicator ends after its time, as on the phone. */
+  presenceTick() {
+    if (this.presence.size) this.decorateTyping()
+  }
+
+  /** Who is typing in `chat`: "" for nobody; in a group, the typer's name (else "Someone"). */
+  private typingFor(chat: Chat, now: number) {
+    const store = this.accountStores.get(chat.account) ?? (this.presence.size === 1 ? [...this.presence.keys()][0]! : "")
+    const typers = typingIn(this.presence.get(store) ?? null, chat.jid, now)
+    if (!typers.length) return ""
+    if (!(chat.kind === "group" || chat.jid.endsWith("@g.us"))) return "typing"
+    const jid = typers[0]!.jid
+    const open = this.state.selected && chatKey(this.state.selected) === chatKey(chat)
+    const known = open ? this.state.messages.findLast((message) => message.sender_jid === jid && message.sender)?.sender : undefined
+    return safe(known || "Someone", 64)
+  }
+
+  /** Puts who is typing on each chat (and the open one), redrawing only what changed. */
+  private decorateTyping() {
+    if (this.demo || this.closed || this.state.locked) return
+    const now = this.wallSeconds()
+    let changed = false
+    const chats = this.state.chats.map((chat) => {
+      const typing = this.typingFor(chat, now)
+      if ((chat.typing ?? "") === typing) return chat
+      changed = true
+      const next: Chat = { ...chat }
+      if (typing) next.typing = typing
+      else delete next.typing
+      return next
+    })
+    if (!changed) return
+    const selected = this.state.selected
+    const fresh = selected ? chats.find((chat) => chatKey(chat) === chatKey(selected)) : undefined
+    this.set({ chats, ...(fresh ? { selected: fresh } : {}) })
+  }
+
   storeChanged() {
     if (this.demo || this.closed || this.state.locked) return
     if (this.refreshing) {

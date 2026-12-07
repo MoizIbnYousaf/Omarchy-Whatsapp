@@ -2806,6 +2806,7 @@ Item {
 
   Process {
     id: messagesProcess
+    objectName: "messagesProcess"
     property string payload: ""
     property var chatRef: ({ account: "", jid: "", key: "" })
     property string requestedQuery: ""

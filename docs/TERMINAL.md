@@ -441,7 +441,9 @@ app; their actions are reachable by taps.
 This is a terminal interpretation of the app, not pixel-for-pixel parity.
 Transport gaps listed in [PARITY.md](PARITY.md) remain gaps. The terminal does
 not mark chats read or broadcast typing or presence because you open or type
-in one. Desktop notifications remain owned by the resident app.
+in one. It does show who is typing: it reads the store's `presence.json`, the
+same snapshot the desktop reads, and an indicator ends after 25 seconds
+without an update, as on the phone. Desktop notifications remain owned by the resident app.
 
 ## Failure and privacy behaviour
 

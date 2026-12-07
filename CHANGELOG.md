@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.22.4 — The terminal's open chat matches its chat list; held to the real helper
+
+- Terminal client: an open chat now shows the newest messages at the bottom,
+  matching the chat list's preview. The helper answers newest first (index 0
+  is the newest, which the desktop reads bottom to top), but the terminal took
+  each page as oldest first. A real chat therefore opened at its oldest
+  loaded page, often a day or more behind the list, and older pages joined in
+  the wrong order. The demo answered oldest first, so the demo and its tests
+  never showed it. Pages are now turned around once, where the reply is read,
+  and the demo answers the helper's way.
+- Search everything shows each chat's newest matches, which the same mix-up
+  had turned into its oldest ones.
+- Terminal client: who is typing now shows in the chat list and the header for
+  real chats. The terminal reads each store's `presence.json`, the same
+  snapshot and parser the desktop uses, and shows it for at most 25 seconds
+  without an update. Only the demo used to show it. It never writes or sends
+  presence.
+- Tests: cross-stack contract tests run the real helper in source against a
+  synthetic wacli store (made-up chats only).
+  - The terminal, through the real bridge and on screen: every chat opens on
+    the message the chat list shows, paging back is gapless and in order, a
+    write to the store reaches the list and the open chat, search order holds,
+    and typing works.
+  - The desktop: a new `tst_contract_alignment.qml`, fed the same helper's
+    replies through the generated `ContractFixtures` module, holds it to the
+    same newest-message truth, paging and live update.
+  - The release gate now runs the desktop's QML tests against an empty
+    temporary store, never the developer's own.
+
 ## 0.22.3 — The terminal updates live
 
 - Terminal client: new messages, receipts and edits show within about half a

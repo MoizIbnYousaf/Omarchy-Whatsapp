@@ -4,7 +4,7 @@ import { agentServer } from "tui/agent"
 import { HelperBackend } from "./core/bridge.ts"
 import { DemoBackend } from "./core/demo.ts"
 import { Client } from "./core/model.ts"
-import { createStoreLook, storeDirectoriesFrom, STORE_LOOK_MS } from "./core/storewatch.ts"
+import { createPresenceLook, createStoreLook, storeDirectoriesFrom, STORE_LOOK_MS } from "./core/storewatch.ts"
 import { createPaletteSource, oscQueries, themeMode, themePath, themeStamp, readThemeOrNull } from "./core/theme.ts"
 import { allowAgent } from "./ui/agent-policy.ts"
 import { createView } from "./ui/app.ts"
@@ -241,11 +241,18 @@ client.storeDirs = storeDirectoriesFrom([], process.env)
 client.onStatus = (reply) => {
   const listed = storeDirectoriesFrom(reply.accounts, process.env)
   if (listed.length) client.storeDirs = listed
+  client.setAccountStores(reply.accounts)
 }
 const storeLook = createStoreLook(() => client.storeDirs, () => {
   if (!exiting && !handingOff) client.storeChanged()
 })
-const storeWatch = demo ? undefined : setInterval(storeLook, STORE_LOOK_MS)
+// Who is typing comes from each store's presence.json, as the desktop reads it; never sent from here.
+const presenceLook = createPresenceLook(() => client.storeDirs, (store, text) => client.applyPresence(store, text))
+const storeWatch = demo ? undefined : setInterval(() => {
+  storeLook()
+  presenceLook()
+  client.presenceTick()
+}, STORE_LOOK_MS)
 void client.start().then(() => app?.redraw())
 
 const code = await done

@@ -169,10 +169,11 @@ test("the rich demo covers every card, and the large chat pages lazily", async (
 
 test("write targets are taken exactly or dropped, never cleaned into another id", () => {
   // "m5\x01" would clean to "m5": a react, forward or delete would then hit a different message.
+  // Newest first, as the helper answers; readMessages turns the page oldest first.
   const { messages } = readMessages({ ok: true, messages: [
-    { id: "m5\u0001", text: "crafted", timestamp: 1 }, { id: "m5", text: "real", timestamp: 2 },
-    { id: "m\u200e6", text: "", timestamp: 3 }, { id: "m 7", text: "", timestamp: 4 }, { id: "x".repeat(129), text: "", timestamp: 5 },
     { id: 42, text: "numeric", timestamp: 6, quoted_id: "q\u0007", sender_jid: "sam@x\u202e" },
+    { id: "x".repeat(129), text: "", timestamp: 5 }, { id: "m 7", text: "", timestamp: 4 }, { id: "m\u200e6", text: "", timestamp: 3 },
+    { id: "m5", text: "real", timestamp: 2 }, { id: "m5\u0001", text: "crafted", timestamp: 1 },
   ] })
   expect(messages.map((message) => message.id)).toEqual(["m5", "42"])
   expect(messages[1]!.quoted_id).toBeUndefined()
@@ -204,4 +205,12 @@ test("clipWords cuts between words, never inside one, and gives up rather than l
   expect(clipWords("Unbreakable", 6)).toBe("")
   expect(clipWords("a b c", 4, "...")).toBe("a...")
   expect(clipWords("one two three", 9, "...")).toBe("one...")
+})
+
+test("a helper page newest first becomes oldest first, so the newest message is last and shown", () => {
+  // The helper answers `ORDER BY ts DESC`; the desktop reads index 0 as newest, bottom to top.
+  const { messages } = readMessages({ ok: true, messages: [
+    { id: "new", text: "today", timestamp: 300 }, { id: "mid", text: "", timestamp: 200 }, { id: "old", text: "days ago", timestamp: 100 },
+  ] })
+  expect(messages.map((message) => message.id)).toEqual(["old", "mid", "new"])
 })

@@ -48,6 +48,13 @@ trap cleanup_test_fixtures EXIT
 # temporary folder rather than the checkout the shell may be watching.
 media_import_root="$plugin_home/media-imports"
 python3 tests/write_media_fixtures.py "$media_import_root"
+# What the real helper answers about a synthetic store, for the desktop's contract test.
+contract_import_root="$plugin_home/contract-imports"
+python3 tests/write_contract_fixtures.py "$contract_import_root"
+# The Service starts real helper reads of its own; point them at an empty store in this
+# temporary folder, never the developer's WhatsApp history.
+qml_store="$plugin_home/qml-store"
+mkdir -p "$qml_store" "$plugin_home/qml-state"
 
 inputs_import_root=$(./scripts/build-inputs)
 export QML_IMPORT_PATH="$inputs_import_root${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
@@ -100,10 +107,13 @@ python3 bin/omawhatsapp capabilities \
   | jq -e --arg version "$(sed -nE 's/^WACLI_PARITY_VERSION = "([^"]+)".*/\1/p' bin/omawhatsapp_core.py)" \
     '.ok == true and .wacli_parity_version == $version and .operation_count == 108' >/dev/null
 while IFS= read -r -d '' qml_test; do
-  QT_QPA_PLATFORM=offscreen WAYLAND_DISPLAY=/nonexistent/omawhatsapp-test "$qml_test_runner" \
+  QT_QPA_PLATFORM=offscreen WAYLAND_DISPLAY=/nonexistent/omawhatsapp-test \
+    WACLI_STORE_DIR="$qml_store" WACLI_BIN=/nonexistent/omawhatsapp-test-wacli \
+    XDG_STATE_HOME="$plugin_home/qml-state" "$qml_test_runner" \
     -input "$qml_test" \
     -import "$inputs_import_root" \
     -import "$media_import_root" \
+    -import "$contract_import_root" \
     -import "$repo_root/tests/imports" \
     -import "$repo_root/plugins/omawhatsapp" \
     -o -,txt

@@ -305,7 +305,9 @@ export class DemoBackend implements Backend {
       const start = Math.max(0, end - PAGE)
       const messages: Message[] = []
       for (let index = start; index < end; index++) messages.push(largeMessage(index, now))
-      return { ok: true, messages: query ? messages.filter((message) => message.text.toLowerCase().includes(query.toLowerCase())) : messages, has_more: start > 0 }
+      // Newest first, as the helper answers.
+      const page = (query ? messages.filter((message) => message.text.toLowerCase().includes(query.toLowerCase())) : messages).reverse()
+      return { ok: true, messages: page, has_more: start > 0 }
     }
     const all = (this.messages.get(jid) ?? []).filter((message) => message.text.toLowerCase().includes(query.toLowerCase()) && matchesKind(message, kind))
     // Older than the cursor by (time, position): two messages in one second still page apart.
@@ -313,7 +315,8 @@ export class DemoBackend implements Backend {
     const at = before ? order.get(before.id) ?? -1 : -1
     const older = !before ? all : all.filter((message) => message.timestamp < before.ts || (message.timestamp === before.ts && at >= 0 && (order.get(message.id) ?? 0) < at))
     const slice = older.slice(-PAGE)
-    return { ok: true, messages: slice.map((message) => ({ ...message })), has_more: older.length > slice.length }
+    // Newest first, as the helper answers (`ORDER BY ts DESC`): the Client turns it around.
+    return { ok: true, messages: slice.map((message) => ({ ...message })).reverse(), has_more: older.length > slice.length }
   }
 }
 

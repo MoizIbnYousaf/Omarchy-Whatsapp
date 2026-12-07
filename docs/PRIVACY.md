@@ -50,7 +50,8 @@ anything for it. The rows are removed with their chat.
 Such a build also keeps `presence.json` (mode `0600`) in the store while its
 sync runs: which followed contacts are online, their last seen when they share
 it, and who is typing. The app reads it directly and shows it for the open
-chat. To receive it, the account shows itself online to WhatsApp while the
+chat; the terminal client reads the same file for who is typing (in its chat
+list and header) and never writes or sends presence. To receive it, the account shows itself online to WhatsApp while the
 window, or the dropdown on a conversation, has focus. That is off by default
 and can be enabled in Settings → Reading. The same setting tells a chat that you
 are typing (as keys are pressed in its message box, stopped after a few

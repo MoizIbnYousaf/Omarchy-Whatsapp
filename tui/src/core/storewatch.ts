@@ -2,7 +2,7 @@
 // fraction of a second rather than at the next 5 s poll. Only each store's database and its WAL
 // are looked at, by size and modification time: nothing in them is read here. `statSync` rather
 // than `fs.watch` keeps the optional scriptc native build working.
-import { statSync } from "node:fs"
+import { readFileSync, statSync } from "node:fs"
 import { defaultStoreDirectory, storeDirectories } from "../../shared/AccountModel.js"
 
 /** The files whose change means chat data changed: the desktop's store watch looks at the same two. */
@@ -56,5 +56,39 @@ export function createStoreLook(directories: () => readonly string[], changed: (
     const mark = storeMark(directories(), stat)
     if (seen !== undefined && mark !== seen) changed()
     seen = mark
+  }
+}
+
+/** The largest presence.json read: wacli's snapshot is a few kilobytes. */
+const MAX_PRESENCE = 1 << 20
+
+/** One store's presence.json as text, "" when missing, unreadable or too large. */
+export function readPresence(directory: string): string {
+  try {
+    const path = `${directory}/presence.json`
+    if (statSync(path).size > MAX_PRESENCE) return ""
+    return readFileSync(path, "utf8")
+  } catch {
+    return ""
+  }
+}
+
+/**
+ * Calls `changed(store, text)` with a store's presence.json each time its size or time changes,
+ * and once at the first look: who is typing reaches the terminal as it reaches the desktop.
+ */
+export function createPresenceLook(directories: () => readonly string[], changed: (store: string, text: string) => void, stat: Stat = fileStat, read: (store: string) => string = readPresence) {
+  const seen = new Map<string, string>()
+  return () => {
+    for (const directory of directories()) {
+      let mark = "-"
+      try {
+        const info = stat(`${directory}/presence.json`)
+        mark = `${info.size}:${info.mtimeMs}`
+      } catch {}
+      if (seen.get(directory) === mark) continue
+      seen.set(directory, mark)
+      changed(directory, mark === "-" ? "" : read(directory))
+    }
   }
 }

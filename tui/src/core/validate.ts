@@ -178,8 +178,14 @@ export function readChats(reply: Bag) {
   return { chats, accounts }
 }
 
+/**
+ * A page of messages, oldest first as the terminal keeps them. The helper's contract is newest
+ * first (index 0 is the newest, as the desktop's bottom-to-top timeline reads it), so the page is
+ * turned around here, once, at the boundary.
+ */
 export function readMessages(reply: Bag) {
-  return { messages: list(reply.messages, LIMITS.messages).map(readMessage).filter((message) => message !== null), hasMore: reply.has_more === true }
+  const messages = list(reply.messages, LIMITS.messages).map(readMessage).filter((message) => message !== null)
+  return { messages: messages.reverse(), hasMore: reply.has_more === true }
 }
 
 export function readSettings(reply: Bag) {
