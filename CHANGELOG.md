@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.22.3 — The terminal updates live
+
+- Terminal client: new messages, receipts and edits show within about half a
+  second instead of at the next 5-second poll. Four times a second it looks at
+  each account store's `wacli.db` and `wacli.db-wal`, by size and modification
+  time only, and refreshes when either changed, as the desktop's store watch
+  does. A change that lands mid-refresh runs one more refresh right after it.
+  The 5-second poll stays as the backstop, and both still pause during writes,
+  recording, linking, open dialogs and the app lock. The look uses `statSync`,
+  not `fs.watch`, so the optional native build keeps working.
+
 ## 0.22.2 — The desktop notices the terminal's Lock now; tidier Keys sheet
 
 - Desktop app: an open window or dropdown now notices within 5 seconds when

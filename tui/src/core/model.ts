@@ -339,6 +339,10 @@ export class Client {
   private read: AbortController | undefined
   private prefetching: AbortController | undefined
   private refreshing = false
+  /** A store change came during a refresh: one more refresh runs as soon as it ends. */
+  private refreshAgain = false
+  /** The account stores the quick look watches, from the helper's status reply. */
+  storeDirs: string[] = []
   private closed = false
   private chatSignature = ""
   private anchorFor = ""
@@ -410,6 +414,7 @@ export class Client {
     if (this.demo && this.state.chats[0]) await this.choose(this.state.chats[0])
     // Startup never waits for the account's network status probe.
     this.call("status", {}).then((reply) => {
+      this.onStatus?.(reply)
       const online = reply.authenticated === true && reply.online === true
       this.set({
         online,
@@ -592,6 +597,9 @@ export class Client {
   /** The chat that was open when the lock engaged, by key only. */
   private relock = ""
 
+  /** Called with the helper's status reply at start: the quick store look takes its stores from it. */
+  onStatus: ((reply: Reply) => void) | undefined
+
   /** Called when the lock engages, after everything private is dropped: the view drops its pictures. */
   onLock: (() => void) | undefined
 
@@ -694,7 +702,25 @@ export class Client {
       this.fail(error)
     } finally {
       this.refreshing = false
+      if (this.refreshAgain) {
+        this.refreshAgain = false
+        if (this.pollDue()) void this.refresh()
+      }
     }
+  }
+
+  /**
+   * A store on disk changed (a message landed, a receipt, an edit): refresh now when the poll
+   * could run, so it shows within a fraction of a second. A change during a refresh runs one
+   * more after it; under a dialog, a write or the lock it waits for the poll as before.
+   */
+  storeChanged() {
+    if (this.demo || this.closed || this.state.locked) return
+    if (this.refreshing) {
+      this.refreshAgain = true
+      return
+    }
+    if (this.pollDue()) void this.refresh()
   }
 
   /**

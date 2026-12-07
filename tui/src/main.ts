@@ -4,6 +4,7 @@ import { agentServer } from "tui/agent"
 import { HelperBackend } from "./core/bridge.ts"
 import { DemoBackend } from "./core/demo.ts"
 import { Client } from "./core/model.ts"
+import { createStoreLook, storeDirectoriesFrom, STORE_LOOK_MS } from "./core/storewatch.ts"
 import { createPaletteSource, oscQueries, themeMode, themePath, themeStamp, readThemeOrNull } from "./core/theme.ts"
 import { allowAgent } from "./ui/agent-policy.ts"
 import { createView } from "./ui/app.ts"
@@ -234,11 +235,23 @@ const poll = setInterval(() => {
 client.touch()
 if (!demo) process.stdin.on("data", () => client.touch())
 const themeWatch = setInterval(() => reloadTheme(), 2000)
+// New messages show within a fraction of a second: a quick look at each store's database and WAL
+// (size and time only) refreshes when one changes; the 5 s poll above stays as the backstop.
+client.storeDirs = storeDirectoriesFrom([], process.env)
+client.onStatus = (reply) => {
+  const listed = storeDirectoriesFrom(reply.accounts, process.env)
+  if (listed.length) client.storeDirs = listed
+}
+const storeLook = createStoreLook(() => client.storeDirs, () => {
+  if (!exiting && !handingOff) client.storeChanged()
+})
+const storeWatch = demo ? undefined : setInterval(storeLook, STORE_LOOK_MS)
 void client.start().then(() => app?.redraw())
 
 const code = await done
 clearInterval(poll)
 clearInterval(themeWatch)
+if (storeWatch) clearInterval(storeWatch)
 process.exit(code)
 
 /**

@@ -447,8 +447,12 @@ in one. Desktop notifications remain owned by the resident app.
 
 Drafts are in memory for the session and are kept per **account + chat**. A
 send captures its exact target and draft; a later chat switch cannot redirect
-it or erase newly typed text. Local history refresh is bounded to a five-second
-cadence and pauses during writes, recording and linking. Reads are scheduled
+it or erase newly typed text. New messages, receipts and edits show within
+about half a second: four times a second the terminal looks at each account
+store's `wacli.db` and `wacli.db-wal` by size and modification time only (it
+reads nothing from them), and refreshes when either changed, as the desktop's
+store watch does. A five-second poll stays as the backstop. Both pause during
+writes, recording, linking, open dialogs and the app lock. Reads are scheduled
 two at a time with the open chat first.
 
 Every write requires an explicit review: a second, lone Enter. A failed or
