@@ -536,7 +536,11 @@ export class Client {
       else if (this.state.locked && this.state.lockNote === UNREADABLE) this.set({ lockNote: "" })
       this.applyLock(lock)
     } catch (error) {
-      if (error instanceof BackendError && error.unsupported) return
+      if (error instanceof BackendError && error.unsupported) {
+        // A helper that predates the app lock: there is no lock to watch for.
+        this.lockSupported = false
+        return
+      }
       if (starting || this.state.lockEnabled) this.lock(UNREADABLE)
     }
   }
@@ -564,16 +568,23 @@ export class Client {
     if (this.state.locked && lock.retryAfter > 0) this.set({ lockRetryAt: this.now() + lock.retryAfter * 1000 })
   }
 
-  /** The 5 s poll's part: the shared lock, asked about while it is on, and the idle timeout. */
+  /**
+   * The 5 s poll's part: the shared lock, asked about whether it is on or off, and the idle
+   * timeout while it is on. Asking while it is off is what notices the lock being turned on and
+   * engaged at the desktop while a chat is open here.
+   */
   lockPoll() {
-    if (this.demo || this.closed || !this.state.lockEnabled) return
-    if (!this.state.locked && this.lockTimeout > 0 && this.lastActive && this.now() - this.lastActive >= this.lockTimeout * 60000) {
+    if (this.demo || this.closed || !this.lockSupported) return
+    if (this.state.lockEnabled && !this.state.locked && this.lockTimeout > 0 && this.lastActive && this.now() - this.lastActive >= this.lockTimeout * 60000) {
       // The terminal's idle timer covers only the terminal: the desktop keeps its own.
       this.lock("")
       return
     }
     if (this.now() - this.lockAskedAt >= 5000) void this.lockStatus()
   }
+
+  /** False once the helper has said it does not know `app-lock`: nothing to poll then. */
+  private lockSupported = true
 
   /** Whether the shared lock was engaged at the last look. */
   private sharedLocked = false

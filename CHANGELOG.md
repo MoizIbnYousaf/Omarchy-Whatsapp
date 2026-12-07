@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.22.1 — The terminal notices the lock being turned on
+
+- Terminal client: the app lock turned on and engaged at the desktop now covers
+  a terminal chat that was already open, within one 5-second poll. The terminal
+  asked about the shared lock only while it had last seen it on, so a lock
+  enabled afterwards went unnoticed until something else reloaded settings. It
+  now asks every 5 seconds whether the lock is on or off (one cheap `status`
+  call); a helper that predates the app lock is asked once and then left alone.
+  Thanks to @HANCORE-linux for the review finding.
+
 ## 0.22.0 — The terminal client and app lock
 
 OmaWhatsApp now has two front ends. Beside the Quickshell app there is a

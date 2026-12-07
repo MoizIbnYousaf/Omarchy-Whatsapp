@@ -71,19 +71,64 @@ test("with no lock set, the terminal starts as before after one cheap status cal
   const asks = backend.calls.filter((call) => call.command === "app-lock")
   expect(asks.map((call) => call.payload)).toEqual([{ action: "status" }])
   expect(backend.calls[0]!.command).toBe("app-lock")
-  // Off, the poll never asks again.
+  // Off, the poll still asks every 5 s (only `status`), and nothing else changes.
   for (let round = 0; round < 3; round++) {
     await h.wait(5000)
     h.client.lockPoll()
+    await h.flush()
   }
-  expect(backend.calls.filter((call) => call.command === "app-lock")).toHaveLength(1)
+  const polls = backend.calls.filter((call) => call.command === "app-lock")
+  expect(polls).toHaveLength(4)
+  expect(polls.every((call) => call.payload.action === "status")).toBe(true)
+  expect(h.client.state.locked).toBe(false)
   expect(h.screen()).not.toContain("OmaWhatsApp is locked")
 })
 
+test("the lock turned on and engaged at the desktop covers a chat already open here", async () => {
+  const { h, backend } = await locked(100, 30, (b) => (b.enabled = false))
+  await h.press("alt+1")
+  expect(h.client.state.messages.length).toBeGreaterThan(0)
+  // Turned on at the desktop but not engaged yet: the terminal knows, and stays open.
+  backend.enabled = true
+  await h.wait(5000)
+  h.client.lockPoll()
+  await h.flush()
+  expect(h.client.state.lockEnabled).toBe(true)
+  expect(h.client.state.locked).toBe(false)
+  // Then engaged (Lock now, or closing the window): the terminal is covered within one poll.
+  backend.locked = true
+  await h.wait(5000)
+  h.client.lockPoll()
+  await h.flush()
+  expect(h.client.state.locked).toBe(true)
+  expect(h.client.state.messages).toEqual([])
+  expect(h.client.state.chats).toEqual([])
+  expect(h.screen()).toContain("OmaWhatsApp is locked")
+})
+
+test("turned on and engaged in one step at the desktop, the lock still covers the terminal", async () => {
+  const { h, backend } = await locked(100, 30, (b) => (b.enabled = false))
+  await h.press("alt+1")
+  backend.enabled = true
+  backend.locked = true
+  await h.wait(5000)
+  h.client.lockPoll()
+  await h.flush()
+  expect(h.client.state.locked).toBe(true)
+  expect(h.client.state.messages).toEqual([])
+})
+
 test("a helper that predates the lock counts as off; the demo never locks", async () => {
-  const { h } = await locked(100, 30, (b) => (b.old = true))
+  const { h, backend } = await locked(100, 30, (b) => (b.old = true))
   expect(h.client.state.locked).toBe(false)
   expect(h.client.state.chats.length).toBeGreaterThan(0)
+  // Asked once: a helper without `app-lock` is not asked again by the poll.
+  for (let round = 0; round < 3; round++) {
+    await h.wait(5000)
+    h.client.lockPoll()
+    await h.flush()
+  }
+  expect(backend.calls.filter((call) => call.command === "app-lock")).toHaveLength(1)
   const demo = await harness({ columns: 100, rows: 30 })
   demo.client.lock("", true)
   expect(demo.client.state.locked).toBe(false)
