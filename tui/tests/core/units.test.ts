@@ -1,6 +1,6 @@
 import { widthOf } from "tui"
 import { expect, test } from "../expect.ts"
-import { clip, fit, initials, bytes } from "../../src/core/text.ts"
+import { clip, fit, initials, bytes, clipWords } from "../../src/core/text.ts"
 import { contrast, deriveTokens, fallback, parseTheme } from "../../src/core/theme.ts"
 import { fuzzy, parseQuery, rank } from "../../src/core/fuzzy.ts"
 import { BOLD, CODE, DIM, formatLines, ITALIC, LINK, runsText, runsWidth, STRIKE, wrapRuns } from "../../src/core/format.ts"
@@ -194,4 +194,14 @@ test("a message's file path is judged as sent, never cleaned into another path",
   expect(readMessage({ ...base, local_path: "media/a.jpg" })!.local_path).toBeUndefined()
   expect(readMessage({ ...base, local_path: 7 })!.local_path).toBeUndefined()
   expect(readMessage({ ...base, local_path: "/" + "a".repeat(9000) })!.local_path).toBeUndefined()
+})
+
+test("clipWords cuts between words, never inside one, and gives up rather than leave a fragment", () => {
+  expect(clipWords("Terminal microphone recording", 40)).toBe("Terminal microphone recording")
+  expect(clipWords("Terminal microphone recording", 22)).toBe("Terminal microphone…")
+  expect(clipWords("When you are not typing. Arrow keys", 26)).toBe("When you are not typing…")
+  expect(clipWords("Terminal · moves focus", 12)).toBe("Terminal…")
+  expect(clipWords("Unbreakable", 6)).toBe("")
+  expect(clipWords("a b c", 4, "...")).toBe("a...")
+  expect(clipWords("one two three", 9, "...")).toBe("one...")
 })

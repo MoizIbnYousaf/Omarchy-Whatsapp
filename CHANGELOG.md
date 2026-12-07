@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.22.2 — The desktop notices the terminal's Lock now; tidier Keys sheet
+
+- Desktop app: an open window or dropdown now notices within 5 seconds when
+  another client engages the app lock, such as the terminal's Lock now, which
+  locks the desktop too. Until now it noticed only at the next full status
+  refresh, up to two minutes later. While the lock is on, unengaged, and chats
+  are on screen, it asks the helper's cheap `app-lock status` every 5 seconds.
+  A failed check stays silent, and a PIN change made during one waits its turn
+  instead of being dropped. This is the desktop-side counterpart of 0.22.1's
+  terminal fix.
+- Terminal client: the Keys sheet (F1) lays out title, hint and key in three
+  columns. Hints all start in one column and are cut only between words, never
+  mid-word ("reco…", "includin…"). Where there is not room for the whole title
+  and a few words of hint, the hint is left out.
+
 ## 0.22.1 — The terminal notices the lock being turned on
 
 - Terminal client: the app lock turned on and engaged at the desktop now covers

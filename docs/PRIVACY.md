@@ -206,7 +206,10 @@ account status reach the helper. It locks again after the same idle time of
 no key or tap in the terminal (this covers only the terminal; the desktop
 keeps its own timer), from **Lock now** in its command palette (which locks
 the desktop too), and within five seconds of the shared lock engaging
-(Lock now or the idle timer on the desktop, or the shell starting). Locking
+(Lock now or the idle timer on the desktop, or the shell starting), including
+when the lock was turned on at the desktop after the terminal opened. An open
+desktop window or dropdown likewise covers itself within five seconds of the
+terminal's **Lock now**. Locking
 drops every chat, message and cached page it read, closes open dialogs,
 forgets decoded pictures and deletes every picture a Kitty terminal holds;
 drafts stay. While locked every key except typing the PIN and quitting is

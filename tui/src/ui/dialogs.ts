@@ -7,7 +7,7 @@ import { safeLine } from "../core/safe.ts"
 import { exactMatch, fuzzy, parseQuery, rank, type Match } from "../core/fuzzy.ts"
 import { chatKey, type Chat, type Message } from "../core/model.ts"
 import { actions as catalog, bindings, conflict, desktopOnlyBinding, effectiveAliases, matches, RESERVED, sequence, SUPER_REFUSAL, terminalNote } from "../core/shortcuts.ts"
-import { bytes, clip, viewLabel } from "../core/text.ts"
+import { bytes, clip, clipWords, viewLabel } from "../core/text.ts"
 import { clock } from "../core/time.ts"
 import type { Seg } from "./cards.ts"
 import { duration } from "./cards.ts"
@@ -63,6 +63,10 @@ export interface Item {
   key?: string
   /** Not runnable here: why, shown quietly. */
   disabled?: string
+  /** A quiet note in its own column, after the title. */
+  hint?: string
+  /** Where the hint column starts, in cells after the title's start: the same for every row of a list. */
+  hintAt?: number
   header?: boolean
   run?: (ctx: Ctx) => void | Promise<void>
   /** Its second line on a finger-tall row where the columns don't fit: key, effect, category. Built once. */
@@ -305,7 +309,16 @@ function drawRow(ctx: Ctx, line: Rect, item: Item, surface: number, keys: boolea
   const right = item.right ?? (item.disabled ? [S(item.disabled, TONE.tertiary, ITALIC)] : [])
   const rightWidth = segsWidth(right)
   const room = Math.max(1, line.columns - 4 - (rightWidth ? rightWidth + 2 : 0))
-  putSegs(ctx, line.x + 2, y, cutSegs(quiet(item.segs), room, g.ellipsis), surface, line)
+  if (item.hintAt !== undefined) {
+    // Titles, hints and keys in three columns: every hint starts where the others do, whatever
+    // its row's key. The title always comes first: a hint shows only beside a whole title, with
+    // room for a few words, and is cut between words, never inside one.
+    const at = Math.min(item.hintAt, Math.floor((line.columns - 4) * 0.42))
+    const fits = item.hint && segsWidth(item.segs) <= at && room - at - 2 >= 14
+    const hint = fits ? clipWords(item.hint, room - at - 2, g.ellipsis) : ""
+    putSegs(ctx, line.x + 2, y, cutSegs(quiet(item.segs), hint ? at : room, g.ellipsis), surface, line)
+    if (hint) put(ctx, line.x + 2 + at + 2, y, hint, s.style(surface, TONE.tertiary), line)
+  } else putSegs(ctx, line.x + 2, y, cutSegs(quiet(item.segs), room, g.ellipsis), surface, line)
   if (rightWidth) putSegs(ctx, line.x + line.columns - 2 - rightWidth, y, right, surface, line)
 }
 
@@ -1339,11 +1352,15 @@ const keyRows = memo((ctx, out) => {
     rows.push({
       id: action.id === "chat1" ? "" : action.id,
       item: {
-        segs: [S(action.id === "chat1" ? "Open chat 1–9" : action.title), S(note ? "  " + note : "", TONE.tertiary)],
+        segs: [S(action.id === "chat1" ? "Open chat 1–9" : action.title)],
+        hint: note,
         right: [S(shown.join(" / ") || (desktop.length ? "desktop only" : "unassigned"), shown.length ? TONE.accent : TONE.tertiary, shown.length ? BOLD : ITALIC)],
       },
     })
   }
+  // One hint column for the whole sheet: just past the widest title that has a hint.
+  const hintAt = Math.max(0, ...rows.filter((row) => row.item.hint).map((row) => segsWidth(row.item.segs)))
+  if (hintAt) for (const row of rows) if (!row.item.header) row.item.hintAt = hintAt
   const { active, dropped } = effectiveAliases(state.shortcuts, state.enterSends)
   const aliases = [...active.map((alias) => ({ alias, by: "" })), ...dropped]
   const filtered = aliases.filter(({ alias }) => !query || fuzzy(query, alias.title + " " + alias.keys))

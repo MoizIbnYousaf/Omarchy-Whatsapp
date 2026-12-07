@@ -559,6 +559,26 @@ describe("dialogs, keys and quitting", () => {
     expect(h.screen()).toContain("reserved")
   })
 
+  test("the Keys sheet keeps hints in one column, cut only between words", async () => {
+    for (const columns of [80, 120, 50]) {
+      const h = await harness({ columns, rows: 40 })
+      await h.press("f1")
+      const lines = h.screen().split("\n")
+      const starts = ["Terminal microphone", "Position in the current", "Terminal · moves"]
+        .map((hint) => lines.find((line) => line.includes(hint)))
+        .filter((line): line is string => line !== undefined)
+        .map((line) => widthOf(line.slice(0, line.search(/Terminal microphone|Position in the current|Terminal · moves/))))
+      // Wide enough for hints, they all start in the same column.
+      if (columns >= 80) expect(starts.length).toBe(3)
+      expect(new Set(starts).size).toBeLessThanOrEqual(1)
+      // Never a word cut in half: an ellipsis only follows a whole word.
+      for (const fragment of ["reco…", "includin…", "cha…", "fields …", "Arrow keys inside fields …"]) {
+        expect(lines.some((line) => line.includes(fragment))).toBe(false)
+      }
+      if (columns >= 80) expect(lines.some((line) => line.includes("Open chat 1–9") && line.includes("Alt+1…9"))).toBe(true)
+    }
+  })
+
   test("the drawer opens with F4 and g i", async () => {
     const h = await harness({ columns: 140 })
     await h.press("escape", "f4")

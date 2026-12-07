@@ -183,6 +183,52 @@ TestCase {
       "lock")
   }
 
+  function unlockedService() {
+    var service = lockedService()
+    verify(service.verifyAppLock("2468"))
+    answerLock(service, { ok: true, verified: true, app_lock_enabled: true,
+                          app_lock_locked: false, app_lock_retry_after: 0 })
+    verify(!service.appLocked)
+    return service
+  }
+
+  function test_an_open_window_notices_another_client_engaging_the_lock() {
+    var service = unlockedService()
+    var poll = findChild(service, "appLockPoll")
+    verify(!poll.running, "nothing to watch while no window shows chats")
+    service.appOpen = true
+    verify(poll.running)
+    poll.triggered()
+    compare(answerLock(service, { ok: true, kind: "app-lock", app_lock_enabled: true,
+                                  app_lock_locked: false, app_lock_retry_after: 0 }).action, "status")
+    verify(!service.appLocked, "still unlocked: nothing changes")
+    compare(service.appLockError, "")
+    // The terminal's Lock now engaged the shared lock: the next look covers the window.
+    poll.triggered()
+    answerLock(service, { ok: true, kind: "app-lock", app_lock_enabled: true,
+                          app_lock_locked: true, app_lock_retry_after: 0 })
+    verify(service.appLocked)
+    verify(service.appLockCovering)
+    verify(!poll.running, "locked, the look stops")
+    verify(!findChild(service, "appLockProcess").running, "the helper already knows: no second request")
+  }
+
+  function test_a_failed_look_is_silent_and_a_pin_change_waits_behind_it() {
+    var service = unlockedService()
+    service.dropdownOpen = true
+    var poll = findChild(service, "appLockPoll")
+    verify(poll.running)
+    poll.triggered()
+    verify(!service.appLockBusy, "a background look shows no progress")
+    // A PIN change typed while the look runs waits its turn instead of being dropped.
+    verify(service.setAppLock("13579", "2468"))
+    compare(answerLock(service, { ok: false, error: "busy" }, 1).action, "status")
+    compare(service.appLockError, "", "a failed look says nothing")
+    tryVerify(function() { return findChild(service, "appLockProcess").running }, 1000)
+    compare(answerLock(service, { ok: true, app_lock_enabled: true, app_lock_locked: false }).action,
+      "set")
+  }
+
   function test_turning_it_off_unlocks_and_a_refusal_reports() {
     var service = lockedService()
     service.verifyAppLock("2468")

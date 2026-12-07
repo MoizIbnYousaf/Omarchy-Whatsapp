@@ -11,6 +11,24 @@ export function clip(value: unknown, width: number) {
   return truncate(text, width)
 }
 
+/**
+ * One line cut at a word boundary to `width` columns, with `ellipsis` when cut. A cut that would
+ * keep no whole word gives "": a hint is better gone than reduced to a fragment.
+ */
+export function clipWords(value: unknown, width: number, ellipsis = "…") {
+  const text = safe(value, 16384).replace(/\s+/g, " ").trim()
+  if (widthOf(text) <= width) return text
+  const room = width - widthOf(ellipsis)
+  let kept = ""
+  for (const word of text.split(" ")) {
+    const next = kept ? `${kept} ${word}` : word
+    if (widthOf(next) > room) break
+    kept = next
+  }
+  kept = kept.replace(/[\s,.;:·—–-]+$/u, "")
+  return kept ? kept + ellipsis : ""
+}
+
 /** `text` padded with spaces to exactly `width` columns, cut first when wider. */
 export function fit(text: string, width: number) {
   const cut = clip(text, width)

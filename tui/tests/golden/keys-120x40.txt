@@ -15,14 +15,14 @@
 ▎ ▝▀▀▘ personal · ✓✓ S│   Show or hide chat list                                        Ctrl+B   │
                       │   Attach documents                                              Ctrl+O   │
 ▎  DT  Design team    │   Attach photos and videos                                Ctrl+Shift+O   │
-▎ ▀▀▀▀ work · Alex: ◫ │   Record or stop a voice note  Terminal microphone reco…  Ctrl+Shift+V   │
-                      │   Open chat 1–9  Position in the current chat list, includin…  Alt+1…9   │
+▎ ▀▀▀▀ work · Alex: ◫ │   Record or stop a voice note   Terminal microphone…      Ctrl+Shift+V   │
+                      │   Open chat 1–9                 Position in the current chat…  Alt+1…9   │
 ▎ ▐PS▌ Priya Shah     │   Quit OmaWhatsApp                                              Ctrl+Q   │▖
 ▎ ▝▀▀▘ work · ♪ Voice │  NAVIGATION                                                              │▌
-                      │   Search chats  When you are not typing. Arrow keys inside fields …  /   │▘
+                      │   Search chats                  When you are not typing. Arrow…      /   │▘
 ▎  LB  Lab bench      │   Move down                                                   J / Down   │
 ▎ ▀▀▀▀ work · Sam: Ben│   Move up                                                       K / Up   │───────
-                      │   Focus previous pane  Terminal · moves focus between cha…  unassigned   │
+                      │   Focus previous pane           Terminal · moves focus…     unassigned   │
 ▎ ▐LO▌ Lab Ops        │   Focus next pane                                           unassigned   │
 ▎ ▝▀▀▘ work · Rack 3 i╰──────────────────────────────────────────────────────────────────────────╯
                                            ▐ ○ Basalt ████████████████████  33% ▌

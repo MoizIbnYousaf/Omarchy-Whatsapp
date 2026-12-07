@@ -2671,6 +2671,18 @@ Item {
     onTriggered: root.lockApp()
   }
 
+  // While a window shows chats under an enabled lock, ask the helper every 5 s
+  // whether another client (the terminal's Lock now) engaged it, so the desktop
+  // is covered within one look rather than at the next full status refresh.
+  Timer {
+    id: appLockPoll
+    objectName: "appLockPoll"
+    interval: 5000
+    repeat: true
+    running: root.appLockKnown && root.appLockEnabled && !root.appLocked && root.windowOpen
+    onTriggered: root.runAppLock({ action: "status" })
+  }
+
   // The helper's wait after too many wrong PINs, counted down for the lock screen.
   Timer {
     interval: 1000
@@ -2682,12 +2694,14 @@ Item {
   property var appLockQueue: []
   function runAppLock(request) {
     if (appLockProcess.running) {
-      // Only an engage waits; a PIN typed while another check runs is dropped.
-      if (request.action !== "lock") return false
+      // A background look is never queued. An engage waits; so does anything
+      // behind a background look. A PIN typed while another check runs is dropped.
+      if (request.action === "status") return false
+      if (request.action !== "lock" && appLockProcess.mode !== "status") return false
       root.appLockQueue = [request]
       return true
     }
-    root.appLockBusy = request.action !== "lock"
+    root.appLockBusy = request.action !== "lock" && request.action !== "status"
     if (root.appLockBusy) root.appLockError = ""
     appLockProcess.mode = request.action
     appLockProcess.payload = JSON.stringify(request)
@@ -2724,7 +2738,8 @@ Item {
       root.appLockBusy = false
       var data = root.parseJson(appLockOutput.text)
       if (exitCode !== 0 || !data || data.ok !== true) {
-        if (finished !== "lock") {
+        // A failed engage or background look says nothing: the next look tries again.
+        if (finished !== "lock" && finished !== "status") {
           var message = (data && data.error)
             || root.helperErrorText(appLockStderr.text, "The app lock did not answer.")
           root.appLockError = message
@@ -2746,6 +2761,8 @@ Item {
             root.appLockError = root.appLockRetryAfter > 0
               ? "Too many wrong PINs. Wait, then try again." : "That PIN is not right."
           }
+        } else if (finished === "status") {
+          root.applyAppLock(data)
         } else if (finished === "set" || finished === "clear") {
           root.appLockEnabled = data.app_lock_enabled === true
           if (!root.appLockEnabled) root.appLocked = false
