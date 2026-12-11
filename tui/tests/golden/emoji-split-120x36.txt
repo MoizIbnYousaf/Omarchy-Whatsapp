@@ -8,7 +8,7 @@
                                                                ▝ Stable, then nightly after the bench run.  12:29 ✓✓ ▌
   PINNED
 ▎▗ OL  Omarchy Lab           17:55▖    RP  ▗ Riya Patel              ▖
-▎▝▀▀▀▀ work · Riya: sh…  ⚲ ▐@▌ ▐3▌▘        ▐ Release notes draft:    ▌
+▎▝▀▀▀▀ work · Riya: ship…  ▐@▌ ▐3▌▘        ▐ Release notes draft:    ▌
                                            ▐  • faster rail          ▌
   RECENT                                   ▐  • live themes          ▌
 ▎ ▐SR▌ Sam Rivera            16:28         ▐ ▍ keyboard first  17:23 ▘
@@ -33,4 +33,4 @@
                                     ▎      ▐ too.                                             17:55 ▘
                                     ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
                                        +  ☻  ▐ Message Omarchy Lab                                             ▌ ▐ ● ▌
-
+                                               R Reply · F2 Actions · C Write · / Find

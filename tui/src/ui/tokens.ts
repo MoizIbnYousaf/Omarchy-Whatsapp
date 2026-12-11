@@ -239,10 +239,11 @@ function baseTone(tokens: Tokens, tone: number, surface: number) {
   }
 }
 
-/** The contrast a tone must keep on a surface: text reads at 4.5:1, names and quiet labels at 3:1. */
+/** The contrast a tone must keep on a surface: small text and action labels read at 4.5:1, identity colours at 3:1. */
 function floorOf(tone: number) {
-  if (tone === TONE.dim) return 4.5
-  if (tone === TONE.tertiary || tone === TONE.draft || tone === TONE.accent || tone >= TONE.account) return 3
+  if (tone === TONE.dim || tone === TONE.tertiary || tone === TONE.draft || tone === TONE.accent ||
+      tone === TONE.info || tone === TONE.warning || tone === TONE.danger || tone === TONE.success) return 4.5
+  if (tone >= TONE.account) return 3
   return 0
 }
 

@@ -2,6 +2,9 @@
 
 ## 0.22.5 — Terminal app lock and tui 0.4.1
 
+- When browsing messages, use the shortcut row to reply, open actions, write
+  or find text. Stronger contrast makes small labels and text selections
+  easier to read. Compact previews reserve room for the message itself.
 - The composer shows your actual review and newline keys while typing. The
   newline control inserts a line even if Shift+Enter is bound to review.
 - Compact chat lists keep the active account visible and count hidden accounts.

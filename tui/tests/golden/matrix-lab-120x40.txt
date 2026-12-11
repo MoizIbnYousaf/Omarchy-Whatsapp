@@ -8,7 +8,7 @@
                                            ▐  Choose            12:28 ▘
   PINNED
 ▎▗ OL  Omarchy Lab           17:55▖                            ▗ ▎ Alex Kim                                          ▖
-▎▝▀▀▀▀ work · Riya: sh…  ⚲ ▐@▌ ▐3▌▘                            ▐   Which build should ship?                          ▌
+▎▝▀▀▀▀ work · Riya: ship…  ▐@▌ ▐3▌▘                            ▐   Which build should ship?                          ▌
                                                                ▝ Stable, then nightly after the bench run.  12:29 ✓✓ ▌
   RECENT
 ▎ ▐SR▌ Sam Rivera            16:28     RP  ▗ Riya Patel              ▖

@@ -760,6 +760,11 @@ function runHint(ctx: Ctx, which: string) {
       act.focusTo(ctx, "compose")
       void client.mentionMembers().then(() => ctx.redraw())
       return
+    case "reply":
+      return act.reply(ctx)
+    case "messageActions":
+      if (client.message()) act.open(ctx, "actions")
+      return
     case "write":
       act.focusTo(ctx, "compose")
       return

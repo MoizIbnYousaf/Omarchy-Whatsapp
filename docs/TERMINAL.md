@@ -141,8 +141,10 @@ is above the view; `u` jumps there.
 | 112–159 | desktop | Rail and chat; details as a side sheet over a veil (F4) |
 | 160+ | wide | Rail, chat and details beside it, open by themselves until closed |
 
-Rows matter too: from 32 rows the composer's keys hint has a row of its own;
-under 24 rows the header is one row, the strip one row and the hint never
+From 32 rows, the shortcut row follows focus. While browsing messages it offers
+Reply, Actions, Write and Find as space allows. Tap a label or press its key.
+The composer shows review and line-break shortcuts in the same space.
+Under 24 rows the header is one row, the strip one row and the hint never
 shows; under 16 the composer holds two lines and avatars become
 one-row chips. The timeline and composer read in a column at most 120 wide,
 centred; the header spans the conversation. One pane starts on the chat list;
@@ -171,7 +173,7 @@ background (3, 6, 10 and 18 percent for the rail, raised rows, sheets and the
 selection), the secondary tone is the text three tenths of the way to the
 background, and sender names use the native app's hash on eight hues around
 the accent. Text keeps contrast floors on every surface it is drawn on:
-secondary text 4.5:1, small labels, drafts and sender names 3:1. Bubbles
+secondary text, small labels and draft indicators 4.5:1, sender names 3:1. Bubbles
 stand off the background (1.35:1), and your own is told apart from theirs.
 
 **The terminal's own palette.** At start, on a resize and when the terminal

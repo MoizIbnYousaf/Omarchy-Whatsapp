@@ -261,7 +261,7 @@ function drawComposer(ctx: Ctx, rect: Rect, chat: Chat, focused: boolean) {
   hit(ui.touch, fieldX, rect.y, parts.fieldColumns, rect.rows, "composer", top, "", NOHOVER | NOPRESS, columns)
   const range = selection(editor)
   const plain = s.style(BG.chip, TONE.fg)
-  const chosen = s.style(BG.selected, TONE.fg)
+  const chosen = s.style(BG.accentFill, TONE.onAccent, BOLD)
   for (let index = 0; index < visible; index++) {
     const line = rows[top + index]
     if (!line) {
@@ -311,7 +311,7 @@ function hintText(ctx: Ctx, focused: boolean, room: number): { text: string; par
   }
   hintShortcuts = state.shortcuts
   hintMemo.key = key
-  hintMemo.tone = TONE.tertiary
+  hintMemo.tone = TONE.dim
   if (uncertain) {
     const text = room >= 46 ? "Sending paused · check the chat, then /reviewed"
       : room >= 29 ? "Check chat, then /reviewed" : "Paused · /reviewed"
@@ -359,6 +359,31 @@ function draftLength(text: string) {
   return count
 }
 
+/** Reuse the hint row while browsing. Never show a shortcut for an unbound action. */
+function navigationHint(ctx: Ctx, room: number) {
+  const state = ctx.client.state
+  const parts: HintPart[] = []
+  let left = room
+  function add(key: string | undefined, label: string, does: string) {
+    if (!key) return
+    const text = key + " " + label
+    const width = widthOf(text) + (parts.length ? widthOf(ctx.g.dot) : 0)
+    if (width > left) return
+    parts.push({ text, does })
+    left -= width
+  }
+  const binding = (id: string) => terminalBindings(id, state.shortcuts, state.enterSends)[0]
+  if (state.focus === "messages") {
+    if (ctx.client.message()) {
+      add(binding("reply"), "Reply", "reply")
+      add("F2", "Actions", "messageActions")
+    }
+    add(binding("compose"), "Write", "write")
+    add(binding("search"), "Find", "find")
+  }
+  return { parts, tone: TONE.dim }
+}
+
 /** The row under the field: how to send, while the field has the keys. */
 function drawHint(ctx: Ctx, rect: Rect, focused: boolean) {
   const { s, client, g } = ctx
@@ -372,11 +397,9 @@ function drawHint(ctx: Ctx, rect: Rect, focused: boolean) {
   if (counter) {
     putRight(ctx, rect.x + rect.columns - composerInset(rect.columns), rect.y, counter, s.style(BG.glass, count >= LIMIT ? TONE.danger : TONE.warning), rect)
   }
-  if (!uncertain && (!focused || (ctx.layout.sheet && ctx.ui.drawer.open))) {
-    return
-  }
+  if (!uncertain && ctx.layout.sheet && ctx.ui.drawer.open) return
   const room = rect.x + rect.columns - x0 - (counter ? widthOf(counter) + 2 : 0) - 2
-  const hint = hintText(ctx, focused, room)
+  const hint = focused || uncertain ? hintText(ctx, focused, room) : navigationHint(ctx, room)
   const style = s.style(BG.glass, hint.tone, hint.tone === TONE.warning ? BOLD : 0)
   // Each part is a button over its words and the air beside them, up to the dots between.
   let x = x0
@@ -386,7 +409,11 @@ function drawHint(ctx: Ctx, rect: Rect, focused: boolean) {
       x = put(ctx, x, rect.y, g.dot, style, rect)
     }
     const start = x
-    x = put(ctx, x, rect.y, item.text, style, rect)
+    const split = item.does && !item.text.startsWith("Tap ") ? item.text.indexOf(" ") : -1
+    if (split > 0) {
+      x = put(ctx, x, rect.y, item.text.slice(0, split), s.style(BG.glass, TONE.accent, BOLD), rect)
+      x = put(ctx, x, rect.y, item.text.slice(split), style, rect)
+    } else x = put(ctx, x, rect.y, item.text, style, rect)
     if (item.does) {
       hit(ctx.ui.touch, start - 1, rect.y, x - start + 2, 1, "hint", 0, item.does)
     }

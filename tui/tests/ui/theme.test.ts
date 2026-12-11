@@ -35,12 +35,13 @@ const TEXT_SURFACES = [
 
 describe("theme tokens", () => {
   for (const [name, palette] of themes()) {
-    test(`${name}: secondary text reads at 4.5:1 and tertiary at 3:1 on every surface`, () => {
+    test(`${name}: small text and action labels read at 4.5:1 on every surface`, () => {
       const tokens = deriveTokens(palette)
       for (const surface of TEXT_SURFACES) {
         const on = surfaceColor(tokens, surface)
-        expect(contrast(toneColor(tokens, TONE.dim, surface), on)).toBeGreaterThanOrEqual(4.5)
-        expect(contrast(toneColor(tokens, TONE.tertiary, surface), on)).toBeGreaterThanOrEqual(3)
+        for (const tone of [TONE.dim, TONE.tertiary, TONE.draft, TONE.accent, TONE.info, TONE.warning, TONE.danger, TONE.success]) {
+          expect(contrast(toneColor(tokens, tone, surface), on)).toBeGreaterThanOrEqual(4.5)
+        }
       }
     })
 

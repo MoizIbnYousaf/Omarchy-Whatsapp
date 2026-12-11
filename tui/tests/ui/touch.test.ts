@@ -157,6 +157,9 @@ async function checkTap(options: HarnessOptions, steps: Step[], item: ReturnType
       if (item.text === "newline") return ok(state.draft.text.includes("\n"))
       if (item.text === "slash") return ok(state.draft.text === "/" || state.modal === "commands")
       if (item.text === "mention") return ok(state.modal === "mentions")
+      if (item.text === "reply") return ok(!!state.draft.reply)
+      if (item.text === "messageActions") return ok(state.modal === "actions")
+      if (item.text === "find") return ok(h.ui.find.open)
       if (item.text === "write") return ok(state.focus === "compose")
       if (item.text === "actions") return ok(state.modal === "features")
       if (item.text === "back") return ok(state.focus !== "compose" || (!!before.draft === !!after.draft && !state.draft.reply && !state.draft.edit))
@@ -839,4 +842,19 @@ test("compact account overflow keeps the selected account visible when clearing 
   expect(h.client.state.account).toBe("personal")
   expect(h.screen()).toContain("Sam Rivera")
   expect(h.screen()).not.toContain("personal ·")
+})
+
+test("message hints follow the cursor and open actions without editing the draft", async () => {
+  const h = await harness({ columns: 120, rows: 36 })
+  await h.type("Unsent")
+  await h.press("escape")
+  expect(h.screen()).toContain("R Reply · F2 Actions · C Write · / Find")
+  const actions = h.app.find("F2 Actions")!
+  await tap(h, actions.x, actions.y)
+  expect(h.client.state.modal).toBe("actions")
+  await h.press("escape")
+  const reply = h.app.find("R Reply")!
+  await tap(h, reply.x, reply.y)
+  expect(h.client.state.draft.reply).toBeTruthy()
+  expect(h.client.state.draft.text).toBe("Unsent")
 })

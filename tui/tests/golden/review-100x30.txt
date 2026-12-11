@@ -15,13 +15,13 @@
 ▎ ▝▀▀▘ persona│ ▐Edit▌ Esc                                              ▐Send▌ Enter │──────
               ╰──────────────────────────────────────────────────────────────────────╯
 ▎  DT  Design team     15:10         ▐ Release name?                      ▌
-▎ ▀▀▀▀ work · Alex: ◫ …  ▐1▌         ▐ ● Aurora █████████████───────  67% ▌
+▎ ▀▀▀▀ work · ◫ Photo    ▐1▌         ▐ ● Aurora █████████████───────  67% ▌
                                      ▐ ○ Basalt ███████─────────────  33% ▌
 ▎ ▐PS▌ Priya Shah  Yesterday         ▐ 3 votes   Vote               17:54 ▘
 ▎ ▝▀▀▘ work · ♪ Voice messa…
                                  SR  ▗ Sam Rivera                                 ▖
 ▎  LB  Lab bench         Tue         ▐ ⤷ Forwarded                                ▌
-▎ ▀▀▀▀ work · Sam: …  ⊘ ▐12▌         ▐ ►  ▂▅▇▇▅▃▂▂▂▄▄▃▃▆██▆▂▄▆▅▃▂▂  0:14 •  17:54 ▘
+▎ ▀▀▀▀ work · Bench…  ⊘ ▐12▌         ▐ ►  ▂▅▇▇▅▃▂▂▂▄▄▃▃▆██▆▂▄▆▅▃▂▂  0:14 •  17:54 ▘
 
 ▎ ▐LO▌ Lab Ops         06/01     AK  ▗ Alex Kim                                     ▖
 ▎ ▝▀▀▘ work · Rack 3 is bac…         ▐ @You can you check the 80×24 layout? 👩‍💻 中文 ▌

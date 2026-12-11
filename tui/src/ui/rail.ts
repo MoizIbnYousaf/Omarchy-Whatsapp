@@ -259,6 +259,7 @@ interface EntryText {
   lead: string
   leadTone: number
   leadFlags: number
+  account: string
   who: string
   kind: string
   preview: string
@@ -278,7 +279,7 @@ function entryText(ctx: Ctx, chat: Chat, width: number) {
     return entry
   }
   if (!entry) {
-    entry = { chat: null, width: 0, minute: 0, draft: "", multi: false, name: "", stamp: "", lead: "", leadTone: TONE.dim, leadFlags: 0, who: "", kind: "", preview: "", count: "" }
+    entry = { chat: null, width: 0, minute: 0, draft: "", multi: false, name: "", stamp: "", lead: "", leadTone: TONE.dim, leadFlags: 0, account: "", who: "", kind: "", preview: "", count: "" }
     entryCache.set(chat, entry)
   }
   entry.chat = chat
@@ -292,6 +293,7 @@ function entryText(ctx: Ctx, chat: Chat, width: number) {
   entry.lead = ""
   entry.leadTone = TONE.dim
   entry.leadFlags = 0
+  entry.account = ""
   entry.who = ""
   entry.kind = ""
   if (chat.typing) {
@@ -318,14 +320,12 @@ function entryText(ctx: Ctx, chat: Chat, width: number) {
   const parts = previewParts(chat)
   const kind = parts.kind ? g.kinds[parts.kind === "image" ? "photo" : parts.kind === "audio" ? "voice" : parts.kind] ?? "" : ""
   entry.kind = kind ? kind + " " : ""
-  const account = multi ? (chat.account_label || chat.account) + g.dot : ""
+  entry.account = multi ? chat.account_label || chat.account : ""
   if (chat.last_from_me) {
     const tick = g.ticks[chat.last_status || "sent"] ?? g.ticks.sent!
-    entry.who = account + tick + " "
+    entry.who = tick + " "
   } else if (isGroupChat(chat) && chat.last_sender) {
-    entry.who = account + clip(chat.last_sender.split(" ")[0]!, 12) + ": "
-  } else {
-    entry.who = account
+    entry.who = clip(chat.last_sender.split(" ")[0]!, 12) + ": "
   }
   entry.preview = clip(parts.text || chat.preview, 200)
   return entry
@@ -473,8 +473,7 @@ function drawEntry(ctx: Ctx, rect: Rect, chat: Chat, glideY: number, focusMark: 
   if (text.stamp) {
     stampX = putRight(ctx, right, rect.y, text.stamp, s.style(top, unread && !chat.muted ? TONE.accent : TONE.tertiary, unread && !chat.muted ? BOLD : 0), row1)
   }
-  putFit(ctx, x, rect.y, text.name, s.style(top, TONE.fg, unread ? BOLD : 0), row1, stampX - (text.stamp ? 1 : 0))
-  void open
+  putFit(ctx, x, rect.y, text.name, s.style(top, open ? TONE.accent : TONE.fg, unread || open ? BOLD : 0), row1, stampX - (text.stamp ? 1 : 0))
   // Line two: the badges on the right, a cell apart, then the preview in what's left.
   let badgeX = right
   if (text.count) {
@@ -488,7 +487,7 @@ function drawEntry(ctx: Ctx, rect: Rect, chat: Chat, glideY: number, focusMark: 
     capsule(ctx, start, rect.y + 1, g.mention, { fill: BG.tint, tone: TONE.accent, flags: BOLD, on: second }, row2)
     badgeX = start - 1
   }
-  if (chat.pinned && width >= 20) {
+  if (chat.pinned && width >= 20 && (width >= 28 || !chat.mentioned)) {
     badgeX = putRight(ctx, badgeX, rect.y + 1, g.pinned, s.style(second, TONE.accent), row2) - 1
   }
   if (chat.muted) {
@@ -504,12 +503,19 @@ function drawEntry(ctx: Ctx, rect: Rect, chat: Chat, glideY: number, focusMark: 
   if (text.lead) {
     px = putFit(ctx, px, rect.y + 1, text.lead, s.style(second, text.leadTone, text.leadFlags), room, end)
   }
-  if (text.who) {
+  // Keep the account visible. On crowded rows spend the remaining cells on
+  // the message itself before repeating the group sender or media label.
+  if (text.account) {
+    const limit = Math.max(4, room.columns - widthOf(g.dot) - 5)
+    const account = clip(text.account, limit)
+    px = putFit(ctx, px, rect.y + 1, account + g.dot, s.style(second, TONE.tertiary), room, end)
+  }
+  if (text.who && (chat.last_from_me || !text.preview || end - px >= widthOf(text.who) + 5)) {
     const tick = ctx.client.state.chats && chat.last_from_me
     const tone = tick && (chat.last_status === "read" || chat.last_status === "played") ? TONE.info : TONE.dim
     px = putFit(ctx, px, rect.y + 1, text.who, s.style(second, chat.last_status === "error" && chat.last_from_me ? TONE.danger : tone), room, end)
   }
-  if (text.kind) {
+  if (text.kind && (!text.preview || end - px >= widthOf(text.kind) + 4)) {
     px = putFit(ctx, px, rect.y + 1, text.kind, s.style(second, TONE.dim), room, end)
   }
   if (text.preview) {
