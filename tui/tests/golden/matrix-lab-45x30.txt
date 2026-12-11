@@ -13,8 +13,8 @@
    ──────── ▐ 3 unread messages ▌ ────────
   ▗ Riya Patel                     ▖
   ▐ Release name?                  ▌
-  ▐ ● Aurora ████████████████  67% ▌
-  ▐ ○ Basalt ████████████████  33% ▌
+  ▐ ● Aurora ███████████─────  67% ▌
+  ▐ ○ Basalt █████───────────  33% ▌
   ▐ 3 votes   Vote           17:54 ▘
 
   ▗ Sam Rivera                     ▖

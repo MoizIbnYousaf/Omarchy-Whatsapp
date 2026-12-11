@@ -812,3 +812,31 @@ describe("the details panel", () => {
     })
   }
 })
+
+test("the draft hint follows overrides and tapping new line never triggers a remapped review", async () => {
+  const h = await harness({ columns: 120, rows: 36 })
+  h.client.set({ shortcuts: { send: ["Shift+Enter"] } })
+  await h.type("Keep writing")
+  expect(h.screen()).toContain("Shift+Enter to review · Enter adds a line")
+  const line = listHits(h.ui.touch).find((hit) => hit.act === "hint" && hit.text === "newline")!
+  await tap(h, line.x + 1, line.y)
+  expect(h.client.state.draft.text).toBe("Keep writing\n")
+  expect(h.client.state.modal).toBe(null)
+  h.client.set({ shortcuts: { send: [] } })
+  await h.flush()
+  expect(h.screen()).toContain("Tap to review")
+})
+
+test("compact account overflow keeps the selected account visible when clearing search", async () => {
+  const h = await harness({ columns: 80, rows: 24 })
+  expect(h.screen()).toContain("+1")
+  h.client.set({ account: "personal", query: "missing-chat", focus: "search" })
+  await h.flush()
+  expect(h.screen()).toContain("● personal")
+  const clear = h.app.find("Clear search")!
+  await tap(h, clear.x, clear.y)
+  expect(h.client.state.query).toBe("")
+  expect(h.client.state.account).toBe("personal")
+  expect(h.screen()).toContain("Sam Rivera")
+  expect(h.screen()).not.toContain("personal ·")
+})

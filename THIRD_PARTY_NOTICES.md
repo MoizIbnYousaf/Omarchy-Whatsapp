@@ -27,7 +27,7 @@ assets.
 ## Terminal client
 
 The optional terminal client runs on
-[`vercel-labs/tui`](https://github.com/vercel-labs/tui) 0.2.1 and can be
+[`vercel-labs/tui`](https://github.com/vercel-labs/tui) 0.4.1 and can be
 compiled to a native binary with [scriptc](https://scriptc.dev) 0.5.0 (with
 `@scriptc/types` 0.5.0 for type checking). All three are available under the
 Apache License 2.0. They are installed by `npm ci` from the committed

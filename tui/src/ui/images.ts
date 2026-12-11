@@ -1354,7 +1354,10 @@ function flushImageDeletes(ctx: Ctx) {
     return
   }
   for (const id of st.deletes) {
-    ctx.frame.graphicsOut.push(`\x1b_Ga=d,d=I,i=${id},q=2\x1b\\`)
+    const command = `\x1b_Ga=d,d=I,i=${id},q=2\x1b\\`
+    const bytes = new Uint8Array(command.length)
+    for (let i = 0; i < command.length; i++) bytes[i] = command.charCodeAt(i)
+    ctx.frame.graphicsOut.push(bytes)
   }
   st.deletes.length = 0
 }
@@ -1390,12 +1393,7 @@ function prepare(ctx: Ctx, st: ImageState) {
     st.accent = hexOf(ctx.s.tokens.accent)
     st.bg = hexOf(ctx.s.tokens.bg)
   }
-  if (st.deletes.length && ctx.frame.graphics) {
-    for (const id of st.deletes) {
-      ctx.frame.graphicsOut.push(`\x1b_Ga=d,d=I,i=${id},q=2\x1b\\`)
-    }
-    st.deletes.length = 0
-  }
+  flushImageDeletes(ctx)
 }
 
 /**

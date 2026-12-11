@@ -126,7 +126,7 @@ and install `omawhatsapp.3` for the send-queue and outcome fixes.
 
 The terminal client's npm dependencies are not built here. `omawhatsapp tui
 --setup` runs `npm ci --ignore-scripts` against the committed
-`tui/package-lock.json`, whose integrity hashes pin `tui` 0.2.1 and, with
+`tui/package-lock.json`, whose integrity hashes pin `tui` 0.4.1 and, with
 `--dev`, `scriptc`, `@scriptc/types` 0.5.0 and TypeScript 5.9.3; no lifecycle
 script runs. `--native` compiles the client on your machine with that scriptc
 and trusts the binary only after its synthetic self-check

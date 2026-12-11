@@ -33,4 +33,4 @@
                                            ▐              mockup.jpg     ▐15:10▌  ▘
                                     ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
                                        +  ☻  ▐ Message Design team                                             ▌ ▐ ● ▌
-                                               Enter sends · Shift+Enter adds a line · Esc goes back
+                                               Enter to review · Shift+Enter adds a line · Esc goes back

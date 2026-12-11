@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.22.5 — Terminal app lock and tui 0.4.1
+
+- The composer shows your actual review and newline keys while typing. The
+  newline control inserts a line even if Shift+Enter is bound to review.
+- Compact chat lists keep the active account visible and count hidden accounts.
+  Clear search keeps your filters. Home actions show shortcuts when space
+  allows. Poll tracks distinguish votes by shape as well as colour.
+- Re-enabling and engaging the desktop lock covers the terminal again after
+  disabling it, including during PIN entry. Thanks to @HANCORE-linux for
+  reporting the stale lock state. Both paths now have regression tests.
+- Updated vercel-labs/tui from 0.2.1 to 0.4.1. Adapted focus handling, theme
+  roles and Kitty image cleanup. Run `omawhatsapp tui --setup` after updating
+  the full app, or `omawhatsapp tui --setup --native` for the optional build.
+
 ## 0.22.4 — The terminal's open chat matches its chat list; held to the real helper
 
 - Terminal client: an open chat now shows the newest messages at the bottom,

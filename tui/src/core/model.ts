@@ -557,17 +557,23 @@ export class Client {
     }
   }
 
+  /** Disabling ends the previous lock cycle, including a desktop lock left on after PIN check. */
+  private clearDisabledLock() {
+    this.sharedLocked = false
+    if (this.state.locked || this.state.lockEnabled) {
+      this.set({ locked: false, lockEnabled: false, unlocking: false, lockNote: "", lockRetryAt: 0 })
+    }
+  }
+
   /** What a reply says of the shared lock: on or off, engaged or not, and its timeout. */
   private applyLock(lock: ReturnType<typeof readAppLock>) {
     if (this.demo || !lock.known) return
     if (lock.timeout !== undefined) this.lockTimeout = lock.timeout
     if (!lock.enabled) {
       // Turned off in Settings (which needs the PIN), or its file removed: nothing is covered.
-      if (this.state.locked || this.state.lockEnabled) {
-        const was = this.state.locked
-        this.set({ lockEnabled: false, locked: false, lockNote: "", lockRetryAt: 0 })
-        if (was) void this.refresh()
-      }
+      const was = this.state.locked
+      this.clearDisabledLock()
+      if (was) void this.refresh()
       return
     }
     this.set({ lockEnabled: true })
@@ -669,7 +675,7 @@ export class Client {
     } catch (error) {
       if (error instanceof BackendError && /not on/i.test(error.message)) {
         // Turned off meanwhile: nothing is covered any more.
-        this.set({ locked: false, lockEnabled: false, unlocking: false, lockNote: "" })
+        this.clearDisabledLock()
         await this.refresh()
         return true
       }

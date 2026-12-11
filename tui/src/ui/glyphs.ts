@@ -107,7 +107,7 @@ const unicode: Glyphs = {
   pinned: "⚲", muted: "⊘", mention: "@", search: "⌕", account: "▾", back: "‹", forwarded: "⤷", star: "★", quote: "▎",
   ticks: { pending: "◷", sent: "✓", delivered: "✓✓", read: "✓✓", played: "✓✓•", error: "!" },
   kinds: { photo: "◫", video: "►", gif: "◫", sticker: "◈", voice: "♪", document: "▤", location: "⌖", contact: "◎", poll: "≡" },
-  pollOn: "●", pollOff: "○", meterOn: "█", meterOff: "█", waveform: ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"], play: "►", record: "●",
+  pollOn: "●", pollOff: "○", meterOn: "█", meterOff: "─", waveform: ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"], play: "►", record: "●",
   spinner: ["◜", "◝", "◞", "◟"], typing: ["•∙∙", "∙•∙", "∙∙•"], ellipsis: "…", dot: " · ", thumb: "▕", up: "↑", down: "↓", unheard: "•", tailIn: "▗", tailOut: "▖", times: "×", noteInfo: "●", noteWarn: "▲", noteError: "✕", attach: "+",
   boxRule: "━", underline: "━", location: "⌖", contact: "◎", document: "▤", arrow: "›",
   send: "➤", close: "×", menu: "≡", stop: "■", more: "⋯",

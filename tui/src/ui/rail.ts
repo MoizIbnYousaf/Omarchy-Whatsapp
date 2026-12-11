@@ -230,14 +230,20 @@ function drawAccountChips(ctx: Ctx, row: Rect) {
     return true
   }
   chip("All", !state.account, -1, -1)
-  for (let index = 0; index < state.accounts.length; index++) {
+  // Keep the selected account visible even when it lives beyond the first row.
+  const active = state.accounts.findIndex((account) => account.account === state.account)
+  let shown = 0
+  for (let step = 0; step < state.accounts.length; step++) {
+    const index = active < 0 || step > active ? step : step === 0 ? active : step - 1
     const account = state.accounts[index]!
-    if (!chip(`${g.radioOn} ${clip(account.account, 14)}`, state.account === account.account, s.accountTone(index), index)) {
-      break
-    }
+    const room = Math.min(14, row.x + row.columns - x - 8)
+    if (room < 4 || !chip(`${g.radioOn} ${clip(account.account, room)}`, index === active, s.accountTone(index), index)) break
+    shown++
   }
+  const hidden = state.accounts.length - shown
+  const more = hidden ? "+" + Math.min(hidden, 99) : g.attach
   const plusX = row.x + row.columns - 3
-  put(ctx, plusX + 1, row.y, g.attach, s.style(BG.rail, TONE.dim, BOLD), row)
+  put(ctx, plusX + (hidden ? 0 : 1), row.y, more, s.style(BG.rail, hidden ? TONE.accent : TONE.dim, BOLD), row)
   hit(ui.touch, plusX, row.y, 3, 1, "ui.accounts")
 }
 
@@ -266,7 +272,7 @@ function entryText(ctx: Ctx, chat: Chat, width: number) {
   const minute = Math.floor(ctx.now / 60000)
   const editor = ui.composers.get(chatKey(chat))
   const draft = editor && editor.value.trim() && !(client.state.selected && chatKey(client.state.selected) === chatKey(chat)) ? editor.value : ""
-  const multi = client.state.accounts.length > 1
+  const multi = client.state.accounts.length > 1 && !client.state.account
   let entry = entryCache.get(chat)
   if (entry && entry.chat === chat && entry.width === width && entry.minute === minute && entry.draft === draft && entry.multi === multi) {
     return entry
@@ -545,8 +551,8 @@ function drawEmptyRail(ctx: Ctx, list: Rect) {
   } else if (state.query) {
     title = "No chats match"
     detail = `“${clip(state.query, room - 2)}”`
-    action = "New chat"
-    does = "new"
+    action = "Clear search"
+    does = "clear"
   } else if (state.chatView !== "all") {
     title = `Nothing in ${TABS.find((tab) => tab.id === state.chatView)?.label ?? state.chatView}`
     detail = "Other chats are in All"

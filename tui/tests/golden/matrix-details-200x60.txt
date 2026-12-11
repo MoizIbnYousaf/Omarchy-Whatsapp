@@ -45,8 +45,8 @@
                                                                             ──────────────── ▐ 3 unread messages ▌ ────────────────
                                                RP  ▗ Riya Patel                         ▖
                                                    ▐ Release name?                      ▌
-                                                   ▐ ● Aurora ████████████████████  67% ▌
-                                                   ▐ ○ Basalt ████████████████████  33% ▌
+                                                   ▐ ● Aurora █████████████───────  67% ▌
+                                                   ▐ ○ Basalt ███████─────────────  33% ▌
                                                    ▐ 3 votes   Vote               17:54 ▘
 
                                                SR  ▗ Sam Rivera                                 ▖
@@ -57,4 +57,4 @@
                                                    ▐ @You can you check the 80×24 layout? 👩‍💻 中文 names fit too.  17:55 ▘
                                           ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
                                                +  ☻  ▐ Message Omarchy Lab                                                                                 ▌ ▐ ● ▌
-                                                       Enter sends · Shift+Enter adds a line · Esc goes back
+                                                       Enter to review · Shift+Enter adds a line · Esc goes back

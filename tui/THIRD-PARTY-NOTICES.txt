@@ -7,7 +7,7 @@ packages. Exact versions are pinned.
 
 Runtime
 -------
-tui 0.2.1 (https://github.com/vercel-labs/tui)
+tui 0.4.1 (https://github.com/vercel-labs/tui)
   Copyright 2026 Vercel, Inc.
   Licensed under the Apache License, Version 2.0 (full text below).
 

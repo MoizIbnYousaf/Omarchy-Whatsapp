@@ -586,7 +586,7 @@ export function run(ctx: Ctx, item: Hit, gesture: "tap" | "long", x: number, y: 
     }
     case "ui.railEmpty":
       if (item.text === "retry") void client.refresh()
-      else if (item.text === "new") openFinder(ctx, true)
+      else if (item.text === "clear") client.set({ query: "", focus: "chats" })
       else {
         client.set({ query: "", account: "" })
         act.setView(ctx, "all")
@@ -747,7 +747,7 @@ function runHint(ctx: Ctx, which: string) {
       return send(ctx)
     case "newline":
       act.focusTo(ctx, "compose")
-      composerKeys(ctx, { ...synthKey("enter"), shift: true })
+      composerKeys(ctx, { ...synthKey("paste"), text: "\n" })
       return
     case "slash": {
       act.focusTo(ctx, "compose")

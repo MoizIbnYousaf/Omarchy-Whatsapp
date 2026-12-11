@@ -2,18 +2,18 @@
 
   ▐⌕ Search chats        / ▌
    All  Unread 3  Reply 2
-  ▐All▌ ▐● work▌          +
-  PINNED
-▎▗ OL  Omarchy Lab     17:55▖                   ▗▄▄████████▄▄▖
+  ▐All▌ ▐● work▌         +1
+  PINNED                                        ▗▄▄████████▄▄▖
+▎▗ OL  Omarchy Lab     17:55▖                  ▐██████████████▌
 ▎▝▀▀▀▀ work · Ri…  ⚲ ▐@▌ ▐3▌▘                  ▐██████████████▌
-  RECENT                                       ▐██████████████▌
-▎ ▐SR▌ Sam Rivera      16:28                    ▝▀▜█▛▀▀▀▀▀▀▀▀▘
-▎ ▝▀▀▘ personal · ✓✓ See yo…                      ▝▘
+  RECENT                                        ▝▀▜█▛▀▀▀▀▀▀▀▀▘
+▎ ▐SR▌ Sam Rivera      16:28                      ▝▘
+▎ ▝▀▀▘ personal · ✓✓ See yo…
 ▎  DT  Design team     15:10
-▎ ▀▀▀▀ work · Alex: ◫ …  ▐1▌
-▎ ▐PS▌ Priya Shah  Yesterday                    Choose a chat
-▎ ▝▀▀▘ work · ♪ Voice messa…      Synthetic demo · nothing reaches WhatsApp
-▎  LB  Lab bench         Tue
-▎ ▀▀▀▀ work · Sam: …  ⊘ ▐12▌              ▐Find a chat▌  ▐New chat▌
-▎ ▐LO▌ Lab Ops         06/01
-▎ ▝▀▀▘ work · Rack 3 is bac…                ▐Commands▌  ▐Settings▌
+▎ ▀▀▀▀ work · Alex: ◫ …  ▐1▌                    Choose a chat
+▎ ▐PS▌ Priya Shah  Yesterday      Synthetic demo · nothing reaches WhatsApp
+▎ ▝▀▀▘ work · ♪ Voice messa…
+▎  LB  Lab bench         Tue      ▐Find a chat  Ctrl+K▌  ▐New chat  Ctrl+N▌
+▎ ▀▀▀▀ work · Sam: …  ⊘ ▐12▌
+▎ ▐LO▌ Lab Ops         06/01            ▐Commands  Ctrl+P▌  ▐Settings▌
+▎ ▝▀▀▘ work · Rack 3 is bac…

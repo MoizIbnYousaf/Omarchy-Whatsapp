@@ -82,8 +82,6 @@ export function createView(config: AppConfig) {
       else if (focus && focus !== client.state.focus && !(focus === "chats" && client.state.focus === "search")) client.set({ focus })
     }
     const want = surfaceId(SURFACE_OF[client.state.focus])
-    // A part of an open sheet (its scrolling text) keeps the focus it took inside the trap.
-    if (client.state.modal && frame.focused && !FOCUS_OF[frame.focused.split("/")[0] ?? ""]) return
     frame.focused = want
     ui.focusId = want
   }
@@ -174,7 +172,8 @@ export function createView(config: AppConfig) {
     const layout = computeLayout(input)
     ctx.layout = layout
     last = ctx
-    syncFocus(frame)
+    // tui reconciles focus after drawing. Never fight a focus trap or focus an absent surface.
+    if (!state.locked && !state.modal && !layout.tooSmall) syncFocus(frame)
     applyFling(ctx, frame)
     fill(ctx, layout.screen, ctx.s.style(BG.app, TONE.fg))
     // Locked: the lock sheet over nothing else. No chat, name or picture is drawn under it.
@@ -284,7 +283,7 @@ export function createView(config: AppConfig) {
       const rect = layout.timeline
       Surface.Root(frame, { id: "timeline", label: "Messages", keys: (key) => sheetKeys(ctx, key) || timelineKeys(ctx, key), describe: describeTimeline }, (root) =>
         Surface.Area(root, rect, (part) => {
-          const drawn = drawTimeline(ctx, rect, chat, part.focused)
+          const drawn = drawTimeline(ctx, rect, chat, part.focused || (!!client.state.modal && client.state.focus === "messages"))
           ui.timeline.total = drawn.total
           // Keeps the cursor's bubble on screen, unless the user scrolled away with the wheel.
           if (!ui.timeline.follow && client.state.selectedMessage >= 0 && ui.timeline.cursorTop) ui.timeline.cursorTop = false

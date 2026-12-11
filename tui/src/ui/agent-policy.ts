@@ -51,6 +51,7 @@ export function allowAgent(action: AgentStepAction, client: Client) {
     if (key === "enter") return ref === "rail" || ref === "timeline" ? ref === "rail" : READING.has(ref) || (modal !== null && READING.has(modal))
     return MOVES.has(key)
   }
-  // Component actions: only the rail's open.
-  return ref === "rail" && name === "open"
+  // tui 0.4 checks the destination of a focus transfer too. The timeline
+  // receives focus from rail.open but exposes no component actions itself.
+  return name === "open" && (ref === "rail" || ref === "timeline")
 }

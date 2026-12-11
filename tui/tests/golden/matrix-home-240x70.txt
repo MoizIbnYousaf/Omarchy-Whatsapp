@@ -37,4 +37,4 @@
                                                                                                                                       Choose a chat
                                                                                                                         Synthetic demo · nothing reaches WhatsApp
 
-                                                                                                                    ▐Find a chat▌  ▐New chat▌  ▐Commands▌  ▐Settings▌
+                                                                                                        ▐Find a chat  Ctrl+K▌  ▐New chat  Ctrl+N▌  ▐Commands  Ctrl+P▌  ▐Settings▌

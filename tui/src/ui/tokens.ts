@@ -331,6 +331,13 @@ export function createStyleSet(styles: Styles, palette: Palette, depth: ColorDep
     const of = (tone: number, flags = 0) => input(surface, tone, flags)
     const made: Theme = {
       primary: of(TONE.accent, BOLD),
+      disabled: of(TONE.tertiary),
+      hover: input(BG.raised, TONE.fg),
+      active: of(TONE.accent, BOLD),
+      warning: of(TONE.warning),
+      info: of(TONE.info),
+      selection: input(BG.selected, TONE.fg),
+      focusBorder: of(TONE.accent),
       success: of(TONE.success),
       destructive: of(TONE.danger, BOLD),
       muted: of(TONE.dim),

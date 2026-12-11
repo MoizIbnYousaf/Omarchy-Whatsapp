@@ -33,7 +33,7 @@ A package installed by an outside plugin manager may also provide the
 `whatsapp-tui` alias (`managed/whatsapp-tui`), which runs the same command.
 Ordinary launch never installs dependencies or
 runs package lifecycle scripts. Setup runs `npm ci --ignore-scripts --omit=dev`
-against the committed lockfile: running needs only `tui` 0.2.1. `--dev` adds the
+against the committed lockfile: running needs only `tui` 0.4.1. `--dev` adds the
 exact development tools (`scriptc`, `@scriptc/types` 0.5.0, TypeScript 5.9.3).
 Dependencies stay in a private cache (`$XDG_CACHE_HOME/omawhatsapp-terminal`)
 outside the package. A launch with no source change reuses a stamped digest
@@ -62,7 +62,10 @@ self-check above.
 
 ## Layout
 
-The terminal client follows the native app's anatomy and words.
+The home screen shows shortcuts beside actions when they fit. In the chat
+list, a **+N** opens the accounts menu when N accounts are hidden. The active
+account stays visible. Clearing a search keeps the account and chat view.
+Poll results use distinct filled and empty tracks even in monochrome.
 
 - **Chat list (rail)**: `Chats` with the new chat `✎`, settings `⛭` and hide
   `«` buttons, a `DEMO` capsule on synthetic data and a dot for the link
@@ -91,7 +94,8 @@ The terminal client follows the native app's anatomy and words.
   field and the microphone, which becomes send `➤` once there is something
   to send. A reply or edit shows a strip above it (`Replying to Sam`,
   `Editing message`) with `×`. On screens 32 rows or taller, while the field
-  is empty and has the keys, a hint under it says `Enter sends · Shift+Enter
+  has focus, a hint follows your shortcuts as you type. By default it says
+  `Enter to review · Shift+Enter
   adds a line · Esc goes back`; on shorter screens that row is the
   conversation's, and it appears only to count a long draft (from 3,496
   characters of the 4,096) or to warn about a send whose outcome is unknown.
@@ -373,7 +377,7 @@ controls sit above everything behind its scrim.
 | `Not sent` `Retry` | The words back in the composer, for review | | |
 | Composer | Focus, cursor on the tapped character | | |
 | `+` / `☻` / microphone | Attach / emoji / record a voice note | | |
-| Send button `➤`, hint `Enter sends` | The send review, exactly as Enter (or completes a `/` command) | | |
+| Send button `➤`, hint `Enter to review` | The send review, exactly as Enter (or completes a `/` command) | | |
 | Reply/edit/attachment strip `× cancel` | Cancel it | | |
 | Hint parts, and `⏎ newline` `/` `@` on short screens | What their key does | | |
 | List title `≡` | Command palette | Keyboard help | |
@@ -533,7 +537,7 @@ Remove `tui/node_modules` (and `tui/bin`) before `bash scripts/test` or a
 deploy: `omarchy plugin validate` rejects the symlinks npm creates there. The
 launcher's cache never lives inside the plugin folder.
 
-tui 0.2.1, scriptc 0.5.0 and @scriptc/types 0.5.0 are Apache-2.0 licensed;
+tui 0.4.1, scriptc 0.5.0 and @scriptc/types 0.5.0 are Apache-2.0 licensed;
 their notices are in [tui/THIRD-PARTY-NOTICES.txt](../tui/THIRD-PARTY-NOTICES.txt).
 The layout took inspiration from WhatsCLI and OmaX; no WhatsCLI transport or
 session code is used.

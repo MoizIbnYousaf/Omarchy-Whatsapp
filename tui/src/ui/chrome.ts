@@ -300,7 +300,7 @@ interface HintPart {
 // The hint's parts by width and settings, kept: they change only with those.
 const hintMemo = { key: "", text: "", parts: [] as HintPart[], tone: TONE.tertiary as number }
 
-/** The composer's hint, the longest that fits: Enter sends, how to add a line, how to go back. */
+/** The composer's hint, the longest that fits: review, how to add a line, how to go back. */
 function hintText(ctx: Ctx, focused: boolean, room: number): { text: string; parts: HintPart[]; tone: number } {
   const state = ctx.client.state
   const chat = state.selected
@@ -313,27 +313,23 @@ function hintText(ctx: Ctx, focused: boolean, room: number): { text: string; par
   hintMemo.key = key
   hintMemo.tone = TONE.tertiary
   if (uncertain) {
-    const text = "Sending paused · check the chat, then /reviewed"
+    const text = room >= 46 ? "Sending paused · check the chat, then /reviewed"
+      : room >= 29 ? "Check chat, then /reviewed" : "Paused · /reviewed"
     hintMemo.text = text
     hintMemo.parts = [{ text, does: "" }]
     hintMemo.tone = TONE.warning
     return hintMemo
   }
-  const send = state.enterSends ? "Enter" : terminalBindings("send", state.shortcuts, state.enterSends)[0] ?? ""
-  const newline = state.enterSends ? "Shift+Enter" : "Enter"
-  const options: HintPart[][] = [
-    [{ text: `${send} sends`, does: "send" }, { text: `${newline} adds a line`, does: "newline" }, { text: "Esc goes back", does: "back" }],
-    [{ text: `${send} sends`, does: "send" }, { text: `${newline} adds a line`, does: "newline" }],
-    [{ text: `${send} sends`, does: "send" }],
-  ]
-  // Only Enter and Shift+Enter below 80 columns: a Ctrl send key is for the keys list there.
-  const wide = ctx.layout.screen.columns >= 80
+  const bindings = terminalBindings("send", state.shortcuts, state.enterSends)
+  const send = bindings[0]
+  const newline = ["Enter", "Shift+Enter", "Alt+Enter", "Ctrl+J"].find((key) => !bindings.includes(key))
+  const review = { text: send ? `${send} to review` : "Tap to review", does: "send" }
+  const line = { text: newline ? `${newline} adds a line` : "New line", does: "newline" }
+  const back = { text: "Esc goes back", does: "back" }
+  const options = [[review, line, back], [review, line], [review]]
   hintMemo.text = ""
   hintMemo.parts = []
   for (const parts of options) {
-    if (!wide && /Ctrl\+|Alt\+/.test(parts[0]!.text)) {
-      continue
-    }
     const text = parts.map((item) => item.text).join(ctx.g.dot)
     if (widthOf(text) <= room) {
       hintMemo.text = text
@@ -363,7 +359,7 @@ function draftLength(text: string) {
   return count
 }
 
-/** The row under the field: how to send, while the field is empty and has the keys. */
+/** The row under the field: how to send, while the field has the keys. */
 function drawHint(ctx: Ctx, rect: Rect, focused: boolean) {
   const { s, client, g } = ctx
   fill(ctx, rect, s.style(BG.glass, TONE.fg))
@@ -371,12 +367,12 @@ function drawHint(ctx: Ctx, rect: Rect, focused: boolean) {
   const chat = state.selected
   const count = draftLength(state.draft.text)
   const counter = count > LIMIT - 600 ? `${count}/${LIMIT}` : ""
-  const x0 = rect.x + composerParts(rect.columns).field + 2
+  const uncertain = !!chat && client.isUncertain(chat)
+  const x0 = rect.x + (uncertain ? 1 : composerParts(rect.columns).field + 2)
   if (counter) {
     putRight(ctx, rect.x + rect.columns - composerInset(rect.columns), rect.y, counter, s.style(BG.glass, count >= LIMIT ? TONE.danger : TONE.warning), rect)
   }
-  const uncertain = !!chat && client.isUncertain(chat)
-  if (!uncertain && (!focused || state.draft.text)) {
+  if (!uncertain && (!focused || (ctx.layout.sheet && ctx.ui.drawer.open))) {
     return
   }
   const room = rect.x + rect.columns - x0 - (counter ? widthOf(counter) + 2 : 0) - 2
@@ -433,8 +429,15 @@ function drawHome(ctx: Ctx, rect: Rect) {
   const logo = rect.rows >= 18 && !ui.prefs.ascii ? LOGO : []
   const title = state.chatsError ? "Local chats could not load" : state.chatsReady ? "Choose a chat" : `Loading local chats${g.ellipsis}`
   const detail = state.chatsError ? clip(state.chatsError, rect.columns - 4) : client.demo ? `Synthetic demo${g.dot}nothing reaches WhatsApp` : `Local history${g.dot}nothing here sends a read receipt`
-  const capsules = HOME_ACTIONS
-  const height = logo.length + (logo.length ? 2 : 0) + 2 + 2 + 1
+  // Show live shortcut overrides only where the complete pair of actions fits.
+  const withKeys = HOME_ACTIONS.map((item) => {
+    const key = item.binding ? terminalBindings(item.binding, state.shortcuts)[0] : item.key
+    return { ...item, label: key ? item.label + "  " + key : item.label }
+  })
+  const fits = (row: { label: string }[]) => row.reduce((sum, item) => sum + capsuleWidth(item.label) + 2, -2) <= rect.columns - 4
+  const capsules = fits(withKeys.slice(0, 2)) && fits(withKeys.slice(2)) ? withKeys : HOME_ACTIONS
+  const twoRows = !fits(capsules)
+  const height = logo.length + (logo.length ? 2 : 0) + (twoRows ? 6 : 4)
   let y = rect.y + Math.max(0, Math.floor((rect.rows - height) / 2))
   const faint = s.style(BG.app, TONE.faint)
   for (const line of logo) {
@@ -448,11 +451,7 @@ function drawHome(ctx: Ctx, rect: Rect) {
   put(ctx, centred(rect, widthOf(detail)), y + 1, clip(detail, rect.columns - 2), s.style(BG.app, TONE.dim), rect)
   y += 3
   // The actions, as capsules: on one row where they fit, else two.
-  let total = 0
-  for (const item of capsules) {
-    total += capsuleWidth(item.label) + 2
-  }
-  const rowsOf = total - 2 <= rect.columns - 4 ? [capsules] : [capsules.slice(0, 2), capsules.slice(2)]
+  const rowsOf = twoRows ? [capsules.slice(0, 2), capsules.slice(2)] : [capsules]
   for (const row of rowsOf) {
     let width = 0
     for (const item of row) {
@@ -469,10 +468,10 @@ function drawHome(ctx: Ctx, rect: Rect) {
   }
 }
 
-const HOME_ACTIONS = [
-  { label: "Find a chat", does: "finder" },
-  { label: "New chat", does: "new" },
-  { label: "Commands", does: "commands" },
+const HOME_ACTIONS: { label: string; does: string; binding?: string; key?: string }[] = [
+  { label: "Find a chat", does: "finder", binding: "switchChat" },
+  { label: "New chat", does: "new", binding: "newChat" },
+  { label: "Commands", does: "commands", key: "Ctrl+P" },
   { label: "Settings", does: "settings" },
 ]
 

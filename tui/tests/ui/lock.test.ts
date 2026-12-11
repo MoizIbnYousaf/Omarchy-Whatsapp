@@ -299,3 +299,24 @@ test("the lock sheet opens to its full height, keypad above its buttons, with no
   const header = h.screen().split("\n")[title.y]!
   expect(header).not.toContain("×")
 })
+
+for (const route of ["poll", "check"]) {
+  test(`a shared lock engages again after disable via ${route}`, async () => {
+    const { h, backend } = await locked(100, 30, (b) => (b.locked = true))
+    backend.enabled = false
+    if (route === "check") await h.client.unlock(PIN)
+    else await h.client.lockStatus()
+    await h.flush()
+    expect(h.client.state.locked).toBe(false)
+    await h.press("alt+1")
+    expect(h.client.state.messages.length).toBeGreaterThan(0)
+
+    backend.enabled = true
+    await h.wait(5000)
+    h.client.lockPoll()
+    await h.flush()
+    expect(h.client.state.locked).toBe(true)
+    expect(h.client.state.chats).toEqual([])
+    expect(h.client.state.messages).toEqual([])
+  })
+}

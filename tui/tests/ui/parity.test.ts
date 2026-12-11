@@ -22,7 +22,7 @@ describe("parity with the native app's copy", () => {
     const h = await harness({ columns: 120, rows: 36 })
     expect(h.screen()).toContain("Search messages")
     expect(h.screen()).toContain("Message Omarchy Lab")
-    expect(h.screen()).toContain("Enter sends · Shift+Enter adds a line · Esc goes back")
+    expect(h.screen()).toContain("Enter to review · Shift+Enter adds a line · Esc goes back")
   })
 
   test("the strip: Replying to, Editing message", async () => {

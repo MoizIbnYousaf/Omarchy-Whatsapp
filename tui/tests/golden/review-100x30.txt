@@ -4,7 +4,7 @@
 
    All  Unread 3  Reply 2        RP  ▗ Riya Patel              ▖
                                      ▐ Release notes draft:    ▌
-  ▐All▌ ▐● work▌          +          ▐  • faster rail          ▌
+  ▐All▌ ▐● work▌         +1          ▐  • faster rail          ▌
               ╭──────────────────────────────────────────────────────────────────────╮
   PINNED      │ Review before sending                                             ▐×▌│
 ▎▗ OL  Omarchy│ To         Omarchy Lab · work                                        │
@@ -15,8 +15,8 @@
 ▎ ▝▀▀▘ persona│ ▐Edit▌ Esc                                              ▐Send▌ Enter │──────
               ╰──────────────────────────────────────────────────────────────────────╯
 ▎  DT  Design team     15:10         ▐ Release name?                      ▌
-▎ ▀▀▀▀ work · Alex: ◫ …  ▐1▌         ▐ ● Aurora ████████████████████  67% ▌
-                                     ▐ ○ Basalt ████████████████████  33% ▌
+▎ ▀▀▀▀ work · Alex: ◫ …  ▐1▌         ▐ ● Aurora █████████████───────  67% ▌
+                                     ▐ ○ Basalt ███████─────────────  33% ▌
 ▎ ▐PS▌ Priya Shah  Yesterday         ▐ 3 votes   Vote               17:54 ▘
 ▎ ▝▀▀▘ work · ♪ Voice messa…
                                  SR  ▗ Sam Rivera                                 ▖

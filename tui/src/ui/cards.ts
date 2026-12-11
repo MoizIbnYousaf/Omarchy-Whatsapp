@@ -178,7 +178,7 @@ export function contentLines(message: Message, glyphs: Glyphs, width: number, al
     const poll = message.poll
     const total = poll.options.reduce((sum, option) => sum + option.votes, 0)
     lines.push({ segs: [seg(poll.question, TONE.fg, BOLD)], wrap: true, part: "votes" })
-    const nameWidth = Math.min(16, Math.max(...poll.options.map((option) => Math.min(16, option.text.length)), 4))
+    const nameWidth = Math.min(16, Math.max(...poll.options.map((option) => Math.min(16, widthOf(option.text))), 4))
     // The mark, the name and the percentage keep their room; the meter takes what is left.
     const barWidth = Math.max(4, Math.min(20, width - widthOf(glyphs.pollOn) - nameWidth - 8))
     for (const [index, option] of poll.options.entries()) {
@@ -190,7 +190,7 @@ export function contentLines(message: Message, glyphs: Glyphs, width: number, al
           seg(option.mine ? glyphs.pollOn : glyphs.pollOff, option.mine ? TONE.accent : TONE.tertiary),
           seg(" " + fit(option.text, nameWidth) + " ", TONE.fg, option.mine ? BOLD : 0),
           seg(glyphs.meterOn.repeat(filled), TONE.accent),
-          // The empty part of the meter: the same block, faded, never a dotted texture.
+          // The unfilled track stays distinguishable without relying on colour.
           seg(glyphs.meterOff.repeat(barWidth - filled), TONE.faint),
           seg(` ${String(Math.round(share * 100)).padStart(3)}%`, option.mine ? TONE.fg : TONE.tertiary, option.mine ? BOLD : 0),
         ],

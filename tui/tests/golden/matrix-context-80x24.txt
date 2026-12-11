@@ -7,8 +7,8 @@
 ▎▗ OL  Omarchy Lab    │ ▎ Reply                       r  │sages ▌ ──────────
 ▎▝▀▀▀▀ work · Ri…  ⚲ ▐│   React                       +  │           ▖
   RECENT              │   Forward                     f  │           ▌
-▎ ▐SR▌ Sam Rivera     │   Copy text                   y  │█████  67% ▌
-▎ ▝▀▀▘ personal · ✓✓ S│   Select                      v  │█████  33% ▌
+▎ ▐SR▌ Sam Rivera     │   Copy text                   y  │─────  67% ▌
+▎ ▝▀▀▘ personal · ✓✓ S│   Select                      v  │─────  33% ▌
 ▎  DT  Design team    │   Star                        s  │     17:54 ▘
 ▎ ▀▀▀▀ work · Alex: ◫ │   Delete for me             d d  │
 ▎ ▐PS▌ Priya Shah  Yes╰──────────────────────────────────╯           ▖
