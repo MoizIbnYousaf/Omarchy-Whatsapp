@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.22.6 — Terminal runtime update
+
+- Updated vercel-labs/tui to 0.5.0 and the optional scriptc compiler and
+  types to 0.5.2. Standard terminal setup still installs only tui, excluding
+  the new optional compiler peer and its platform binaries.
+- After updating the full app, run `omawhatsapp tui --setup` or
+  `omawhatsapp tui --setup --native` and reopen the client.
+- Includes the app lock fix and interface improvements in 0.22.5 below.
+
 ## 0.22.5 — Terminal app lock and tui 0.4.1
 
 - When browsing messages, use the shortcut row to reply, open actions, write

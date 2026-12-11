@@ -7,13 +7,13 @@ packages. Exact versions are pinned.
 
 Runtime
 -------
-tui 0.4.1 (https://github.com/vercel-labs/tui)
+tui 0.5.0 (https://github.com/vercel-labs/tui)
   Copyright 2026 Vercel, Inc.
   Licensed under the Apache License, Version 2.0 (full text below).
 
 Optional native build (`omawhatsapp tui --setup --native`)
 -----------------------------------------------------------
-scriptc 0.5.0 and @scriptc/types 0.5.0 (https://github.com/vercel-labs/scriptc)
+scriptc 0.5.2 and @scriptc/types 0.5.2 (https://github.com/vercel-labs/scriptc)
   Copyright Vercel, Inc.
   Licensed under the Apache License, Version 2.0 (full text below).
   The binary built on your machine links the scriptc runtime. Its bundled

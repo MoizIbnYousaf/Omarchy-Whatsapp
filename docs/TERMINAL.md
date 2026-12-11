@@ -32,9 +32,9 @@ omawhatsapp tui --setup --native    # optional: also compile a native binary wit
 A package installed by an outside plugin manager may also provide the
 `whatsapp-tui` alias (`managed/whatsapp-tui`), which runs the same command.
 Ordinary launch never installs dependencies or
-runs package lifecycle scripts. Setup runs `npm ci --ignore-scripts --omit=dev`
-against the committed lockfile: running needs only `tui` 0.4.1. `--dev` adds the
-exact development tools (`scriptc`, `@scriptc/types` 0.5.0, TypeScript 5.9.3).
+runs package lifecycle scripts. Setup runs `npm ci --ignore-scripts --omit=dev --omit=optional --omit=peer`
+against the committed lockfile: running needs only `tui` 0.5.0. `--dev` adds the
+exact development tools (`scriptc`, `@scriptc/types` 0.5.2, TypeScript 5.9.3).
 Dependencies stay in a private cache (`$XDG_CACHE_HOME/omawhatsapp-terminal`)
 outside the package. A launch with no source change reuses a stamped digest
 instead of re-reading every file; cache folders unused for two weeks are removed.
@@ -42,7 +42,7 @@ instead of re-reading every file; cache folders unused for two weeks are removed
 ### Native build (optional)
 
 `--setup --native` compiles the same TypeScript to a native executable with
-[scriptc](https://scriptc.dev) 0.5.0 (about 8 MB, starts in a few
+[scriptc](https://scriptc.dev) 0.5.2 (about 8 MB, starts in a few
 milliseconds instead of ~100 ms on Node). Before the launcher trusts it, the
 binary must pass `--self-check`: it drives the synthetic demo headlessly
 through review-and-send, a reply and a reaction, and compares the exact helper
@@ -51,7 +51,7 @@ the check differs, setup says so and the client keeps running on Node. Any
 source change starts a fresh cache entry, so a stale binary is never used.
 `omawhatsapp tui --node` runs on Node even when a native build is ready.
 
-Provenance: the native binary is built on your machine, by the `scriptc` 0.5.0
+Provenance: the native binary is built on your machine, by the `scriptc` 0.5.2
 that `npm ci` installs from the committed `tui/package-lock.json` (its
 integrity hashes pin every package), from the source the launcher just
 hashed. No prebuilt OmaWhatsApp binary is downloaded or shipped. What scriptc
@@ -539,7 +539,7 @@ Remove `tui/node_modules` (and `tui/bin`) before `bash scripts/test` or a
 deploy: `omarchy plugin validate` rejects the symlinks npm creates there. The
 launcher's cache never lives inside the plugin folder.
 
-tui 0.4.1, scriptc 0.5.0 and @scriptc/types 0.5.0 are Apache-2.0 licensed;
+tui 0.5.0, scriptc 0.5.2 and @scriptc/types 0.5.2 are Apache-2.0 licensed;
 their notices are in [tui/THIRD-PARTY-NOTICES.txt](../tui/THIRD-PARTY-NOTICES.txt).
 The layout took inspiration from WhatsCLI and OmaX; no WhatsCLI transport or
 session code is used.

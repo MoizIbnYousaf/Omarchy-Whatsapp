@@ -221,9 +221,9 @@ def main():
             (deps / "ready").unlink(missing_ok=True)
             for name in ("package.json", "package-lock.json"):
                 shutil.copyfile(source / name, deps / name)
-            # Running needs only the tui library; the type checker and compiler come with --dev.
+            # tui declares scriptc as an optional peer. Omit it and its platform binaries for ordinary use.
             subprocess.run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error",
-                            *([] if dev else ["--omit=dev"])], cwd=deps, check=True)
+                            *([] if dev else ["--omit=dev", "--omit=optional", "--omit=peer"])], cwd=deps, check=True)
             (deps / "ready").write_text(dep_key + (":dev" if dev else ""))
         ready = (deps / "ready").read_text() if (deps / "ready").is_file() else ""
         if ready.split(":")[0] != dep_key:

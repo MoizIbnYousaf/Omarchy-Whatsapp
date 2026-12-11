@@ -191,7 +191,7 @@ Installer upgrades preserve that choice.
 
 ## Terminal client
 
-The terminal client (`tui/`, on vercel-labs/tui 0.4.1) redraws the whole
+The terminal client (`tui/`, on vercel-labs/tui 0.5.0) redraws the whole
 screen from its state every frame and keeps no retained widget tree; what
 follows is how its chrome is layered.
 

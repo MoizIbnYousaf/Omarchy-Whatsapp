@@ -14,12 +14,12 @@
     "test": "node scripts/gen-shared.mjs && node --test --test-concurrency=1 \"tests/**/*.test.ts\""
   },
   "dependencies": {
-    "tui": "0.4.1"
+    "tui": "0.5.0"
   },
   "devDependencies": {
-    "@scriptc/types": "0.5.0",
+    "@scriptc/types": "0.5.2",
     "@types/node": "24.19.4",
-    "scriptc": "0.5.0",
+    "scriptc": "0.5.2",
     "typescript": "5.9.3"
   }
 }

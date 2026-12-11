@@ -170,7 +170,7 @@ class SetupTests(unittest.TestCase):
                 mock.patch("builtins.print"):
             module.main()
             # Running needs only the library: development tools come with --dev.
-            self.assertIn(["/synthetic/npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error", "--omit=dev"], calls)
+            self.assertIn(["/synthetic/npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error", "--omit=dev", "--omit=optional", "--omit=peer"], calls)
             # `mcp` takes no other arguments.
             with mock.patch.object(sys, "argv", [str(launcher), "--demo", "mcp"]), mock.patch("sys.stderr"):
                 with self.assertRaises(SystemExit) as refused:
