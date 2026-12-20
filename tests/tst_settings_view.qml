@@ -41,7 +41,7 @@ TestCase {
       property string railDensity: "comfortable"
       property var accounts: [{ account: "", label: "primary", authenticated: true, online: true, sync_active: true }]
       property var about: ({ app_version: "0.14.0", install_mode: "standalone", wacli_version: "0.18.3",
-        stores: [{ account: "", label: "primary", database_bytes: 2097152, media_bytes: 1048576, media_files: 3 }],
+        stores: [{ account: "", label: "primary", database_bytes: 2097152, message_count: 42, media_bytes: 1048576, media_files: 3 }],
         avatar_cache_bytes: 4096 })
       property bool aboutLoading: false
       property var accountOperations: QtObject {
@@ -427,7 +427,7 @@ TestCase {
     h.view.openSection("sync")
     verify(h.service.aboutRequests >= 1)
     var titles = h.view.rowsFor("sync").map(function(row) { return row.title + "=" + (row.value || "") })
-    verify(titles.indexOf("Messages=2.0 MB") >= 0, titles.join(" | "))
+    verify(titles.indexOf("Messages=2.0 MB · 42 messages") >= 0, titles.join(" | "))
     verify(titles.indexOf("Downloaded media=1.0 MB · 3 files") >= 0, titles.join(" | "))
     var about = h.view.rowsFor("about").map(function(row) { return row.value || "" })
     verify(about[0].indexOf("0.14.0") === 0)
@@ -448,8 +448,23 @@ TestCase {
   function test_demo_mode_shows_demo_storage_not_this_machine() {
     var h = create({ demoMode: true })
     var values = h.view.rowsFor("sync").map(function(row) { return row.value || "" })
-    verify(values.indexOf("18.0 MB") >= 0, values.join(" | "))
-    verify(values.indexOf("2.0 MB") < 0, "the service's real figures stay out of demo captures")
+    verify(values.indexOf("18.0 MB · 12345 messages") >= 0, values.join(" | "))
+    verify(values.indexOf("2.0 MB · 42 messages") < 0, "the service's real figures stay out of demo captures")
+  }
+
+  function test_the_message_count_is_singular_zero_or_left_out_data() {
+    return [
+      { tag: "one", count: 1, expected: "2.0 MB · 1 message" },
+      { tag: "empty", count: 0, expected: "2.0 MB · 0 messages" },
+      { tag: "unavailable", count: null, expected: "2.0 MB" }
+    ]
+  }
+  function test_the_message_count_is_singular_zero_or_left_out(data) {
+    var h = create()
+    h.service.about = { stores: [{ account: "", label: "primary", database_bytes: 2097152,
+      message_count: data.count, media_bytes: 0, media_files: 0 }] }
+    var row = h.view.rowsFor("sync").find(function(entry) { return entry.title === "Messages" })
+    compare(row.value, data.expected)
   }
 
   function test_reopening_the_narrow_view_starts_at_the_section_list() {

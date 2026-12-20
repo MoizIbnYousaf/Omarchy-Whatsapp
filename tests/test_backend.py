@@ -3213,6 +3213,20 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(store["media_bytes"], 1000, "symlinks are not followed")
         self.assertEqual(store["media_files"], 1)
         self.assertGreater(store["database_bytes"], 0)
+        with closing(sqlite3.connect(self.store / "wacli.db")) as connection:
+            expected = connection.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
+        self.assertGreater(expected, 0)
+        self.assertEqual(store["message_count"], expected)
+
+    def test_about_reports_no_message_count_before_the_first_sync(self) -> None:
+        (self.store / "wacli.db").unlink()
+        self.assertIsNone(self.backend.about()["stores"][0]["message_count"])
+
+    def test_about_reports_zero_for_an_empty_message_archive(self) -> None:
+        with closing(sqlite3.connect(self.store / "wacli.db")) as connection:
+            connection.execute("DELETE FROM messages")
+            connection.commit()
+        self.assertEqual(self.backend.about()["stores"][0]["message_count"], 0)
 
     def test_oversized_message_is_rejected(self) -> None:
         with self.assertRaisesRegex(backend_module.OmaWhatsAppError, "too long"):

@@ -167,7 +167,7 @@ them keeps the chat list warm in the resident service.
 | Notifications | Desktop notifications, what popups show, reply from the notification, sound, unread badge, status colors, dropdown size |
 | Chats | Signature, Enter sends, chat photos, list density, time format, message box height |
 | Media | Automatic downloads, chat photo refresh |
-| Sync & storage | Background sync, start with the system, Quit, letting AI agents use WhatsApp, removing it from this computer, storage used |
+| Sync & storage | Background sync, start with the system, Quit, letting AI agents use WhatsApp, removing it from this computer, storage used and messages stored |
 | Accounts | One card per account, link another |
 | Updates | Check for a newer version, update in a terminal, restart the shell after an update |
 
