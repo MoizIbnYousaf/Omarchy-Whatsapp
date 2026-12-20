@@ -608,6 +608,7 @@ Rectangle {
 
   ListView {
     id: sectionList
+    KineticScroll { flickable: sectionList }
     objectName: "settingsSections"
     visible: !settings.narrow || !settings.narrowPage
     anchors.top: header.bottom
@@ -675,6 +676,7 @@ Rectangle {
 
   Flickable {
     id: pageFlick
+    KineticScroll { flickable: pageFlick }
     objectName: "settingsPage"
     visible: !settings.narrow || settings.narrowPage
     anchors.top: header.bottom

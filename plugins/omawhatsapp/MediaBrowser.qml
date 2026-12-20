@@ -156,6 +156,7 @@ Rectangle {
 
     GridView {
       id: mediaGrid
+      KineticScroll { flickable: mediaGrid }
       objectName: "mediaBrowserGrid"
       visible: root.kind === "media"
       anchors.fill: parent
@@ -204,6 +205,7 @@ Rectangle {
 
     ListView {
       id: linkList
+      KineticScroll { flickable: linkList }
       objectName: "mediaBrowserLinks"
       visible: root.kind === "links"
       anchors.fill: parent
@@ -262,6 +264,7 @@ Rectangle {
 
     ListView {
       id: docList
+      KineticScroll { flickable: docList }
       objectName: "mediaBrowserDocs"
       visible: root.kind === "docs"
       anchors.fill: parent

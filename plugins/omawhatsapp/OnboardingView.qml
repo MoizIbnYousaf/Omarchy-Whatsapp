@@ -42,6 +42,8 @@ Rectangle {
   MouseArea { anchors.fill: parent }
 
   Flickable {
+    id: onboardingScroll
+    KineticScroll { flickable: onboardingScroll }
     anchors.fill: parent
     contentHeight: Math.max(height, welcomeColumn.implicitHeight + Style.space(64))
     clip: true

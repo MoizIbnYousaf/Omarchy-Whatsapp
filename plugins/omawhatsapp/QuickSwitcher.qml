@@ -82,6 +82,7 @@ Popup {
     }
     ListView {
       id: list
+      KineticScroll { flickable: list }
       objectName: "quickSwitcherList"
       anchors.top: field.bottom
       anchors.topMargin: Style.space(8)

@@ -1380,6 +1380,7 @@ Panel {
 
             ListView {
               id: chatList
+              KineticScroll { flickable: chatList }
               anchors.fill: parent
               clip: true
               model: root.filteredChats
@@ -1816,6 +1817,7 @@ Panel {
 
           ListView {
             id: messageList
+            KineticScroll { flickable: messageList }
             anchors.top: conversationHeader.bottom
             anchors.topMargin: Style.space(8)
             anchors.bottom: composerCard.top
@@ -2322,6 +2324,7 @@ Panel {
                 }
                 Flickable {
                   id: composerFlickable
+                  KineticScroll { flickable: composerFlickable }
                   objectName: "composerFlickable"
                   anchors.left: composerFieldSurface.left
                   anchors.leftMargin: Style.space(10)

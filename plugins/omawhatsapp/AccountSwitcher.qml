@@ -38,6 +38,7 @@ Item {
 
   ListView {
     id: accountList
+    KineticScroll { flickable: accountList; orientation: Qt.Horizontal }
     anchors.left: parent.left
     anchors.right: addButton.left
     anchors.rightMargin: Style.space(6)

@@ -150,6 +150,16 @@ them keeps the chat list warm in the resident service.
 - Replies, receipts, offline mode and the signature follow the account of the
   chat on screen.
 
+## Touchpad scrolling
+
+- Flick with two fingers and the list coasts to a stop, as in Chromium. A
+  second flick in the same direction goes faster. Mouse wheels are unchanged.
+- Scrolling again stops the coast. To stop it by only resting two fingers on
+  the touchpad, put `{"contact_stop": true}` in
+  `~/.config/omarchy/touchpad-momentum.json` and restart the shell. This needs
+  read access to the touchpad's `/dev/input` device, which usually means being
+  in the `input` group; see [privacy](PRIVACY.md#touchpad-contact) first.
+
 ## Groups and chat details
 
 - Click the conversation photo or name for its details: photo, about, phone,

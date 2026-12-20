@@ -128,6 +128,11 @@ account, chat, message, and surface at a time. Opening the gallery, switching
 chats, or starting media in the other window revokes the previous lease; the
 old player stops immediately and paused video retains its decoded frame.
 
+`KineticScroll.qml` adds touchpad momentum to a view. Qt still does the direct
+scrolling; the handler only watches it, estimates the speed when the fingers
+lift, and moves the view along Chromium's fling curve (`momentum/Fling.js`).
+Mouse wheels, zooming and platforms that already send momentum are left alone.
+
 ## Installation and first-run setup
 
 `omarchy plugin add` clones the whole repository into the plugins folder and
