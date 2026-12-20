@@ -37,6 +37,7 @@ TestCase {
       property bool notifyAvailable: true
       property bool showUnreadCount: true
       property bool barIconStatus: true
+      property bool touchpadMomentum: false
       property int dropdownRows: 7
       property string railDensity: "comfortable"
       property var accounts: [{ account: "", label: "primary", authenticated: true, online: true, sync_active: true }]
@@ -334,6 +335,7 @@ TestCase {
       ["notifications", "bar_icon_status", "setPreference", ["bar_icon_status", false]],
       ["chats", "enter_sends", "setPreference", ["enter_sends", false]],
       ["chats", "show_avatars", "setPreference", ["show_avatars", false]],
+      ["chats", "touchpad_momentum", "setPreference", ["touchpad_momentum", true]],
       ["media", "auto_download_media", "setAutoDownloadMedia", [false]],
       ["media", "auto_refresh_avatars", "setPreference", ["auto_refresh_avatars", false]],
       ["sync", "online", "setOnline", [false]],

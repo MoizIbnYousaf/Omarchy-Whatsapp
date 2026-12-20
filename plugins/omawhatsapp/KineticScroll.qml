@@ -45,7 +45,8 @@ WheelHandler {
   target: null
   blocking: false
   acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-  enabled: flickable.visible && flickable.interactive
+  // Settings → Chats → Touchpad momentum; off, Qt scrolls on its own.
+  enabled: Momentum.Preferences.enabled && flickable.visible && flickable.interactive
   onEnabledChanged: if (!enabled) cancel()
   onFlickableChanged: cancel()
 

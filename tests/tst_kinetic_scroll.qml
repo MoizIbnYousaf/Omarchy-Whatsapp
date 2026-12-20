@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import "../plugins/omawhatsapp" as Oma
+import "../plugins/omawhatsapp/momentum" as Momentum
 import "../plugins/omawhatsapp/momentum/Fling.js" as Fling
 
 // Touchpad momentum: a flick coasts, anything else is left to Qt. Events and
@@ -12,6 +13,10 @@ TestCase {
   height: 400
   visible: true
   when: windowShown
+
+  // Settings → Chats → Touchpad momentum; each test chooses it.
+  function init() { Momentum.Preferences.enabled = true }
+  function cleanup() { Momentum.Preferences.enabled = false }
 
   Component {
     id: viewComponent
@@ -70,6 +75,28 @@ TestCase {
     wait(0)
     verify(!view.kinetic.coasting)
     compare(view.contentY, 1000)
+  }
+
+  function test_off_by_default_nothing_coasts_and_no_helper_runs() {
+    Momentum.Preferences.enabled = false
+    var view = open(1000)
+    verify(!view.kinetic.enabled)
+    flick(view, 15, 8)
+    wait(0)
+    verify(!view.kinetic.coasting)
+    compare(view.contentY, 1000, "Qt's own scrolling is left untouched")
+    verify(!Momentum.TouchpadContact.listener.running, "the touchpad helper does not start")
+    Momentum.Preferences.enabled = true
+    verify(view.kinetic.enabled)
+    verify(Momentum.TouchpadContact.listener.running)
+  }
+
+  function test_turning_it_off_drops_a_coast() {
+    var view = open(1000)
+    flick(view, 15, 8)
+    tryCompare(view.kinetic, "coasting", true)
+    Momentum.Preferences.enabled = false
+    verify(!view.kinetic.coasting)
   }
 
   function test_a_mouse_wheel_stops_the_coast_and_starts_none() {

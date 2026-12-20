@@ -872,6 +872,9 @@ UI_PREFERENCES: dict[str, tuple[Any, Any]] = {
     # The bar icon tints for unread chats and dims with a crossed bell while
     # muted or closed; off, it stays plain like the rest of the bar.
     "bar_icon_status": (bool, True),
+    # Touchpad flicks coast to a stop in every list. Off by default, so
+    # scrolling stays as Qt does it until the user asks for momentum.
+    "touchpad_momentum": (bool, False),
     "enter_sends": (bool, True),
     "show_avatars": (bool, True),
     # Off by default: every photo batch pauses sync, and whatever arrives in

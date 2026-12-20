@@ -5,6 +5,7 @@ import "SettingsPolicy.js" as SettingsPolicy
 import "AccountModel.js" as AccountModel
 import "PresenceModel.js" as PresenceModel
 import "ComposerModel.js" as ComposerModel
+import "momentum" as Momentum
 
 // Resident state keeps the chat rail warm while the window is closed.
 Item {
@@ -349,6 +350,10 @@ Item {
   property bool showUnreadCount: true
   // Off keeps the bar icon plain: no unread tint, no dimming, no muted bell.
   property bool barIconStatus: true
+  // Touchpad momentum in every list; KineticScroll reads it through the
+  // shared Momentum.Preferences so views need no service of their own.
+  property bool touchpadMomentum: false
+  onTouchpadMomentumChanged: Momentum.Preferences.enabled = touchpadMomentum
   property bool checkUpdatesOnLaunch: false
   property int dropdownRows: 7
   property int composerMaxLines: 6
@@ -1843,6 +1848,7 @@ Item {
     root.showOnline = payload.show_online === true
     root.notifyReply = payload.notify_reply !== false
     root.barIconStatus = payload.bar_icon_status !== false
+    root.touchpadMomentum = payload.touchpad_momentum === true
     root.enterSends = payload.enter_sends !== false
     root.showAvatars = payload.show_avatars !== false
     root.autoRefreshAvatars = payload.auto_refresh_avatars !== false

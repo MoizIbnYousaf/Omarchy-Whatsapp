@@ -355,7 +355,10 @@ Rectangle {
       { kind: "choice", key: "composer_max_lines", title: "Message box grows up to",
         current: settings.app ? settings.app.composerMaxLines : 6, prefix: "composerLineLimit",
         options: [{ value: 4, label: "4 lines" }, { value: 6, label: "6 lines" },
-                  { value: 8, label: "8 lines" }, { value: 10, label: "10 lines" }] }
+                  { value: 8, label: "8 lines" }, { value: 10, label: "10 lines" }] },
+      { kind: "toggle", key: "touchpad_momentum", title: "Touchpad momentum",
+        subtitle: "After a two-finger flick, lists keep gliding and slow to a stop. Mouse wheels are not affected.",
+        checked: value("touchpadMomentum", false), busy: busy }
     ]
     if (section === "media") {
       var operations = value("accountOperations", null)

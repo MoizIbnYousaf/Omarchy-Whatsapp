@@ -152,9 +152,10 @@ them keeps the chat list warm in the resident service.
 
 ## Touchpad scrolling
 
-- Flick with two fingers and the list coasts to a stop, as in Chromium. A
-  second flick in the same direction goes faster. Mouse wheels are unchanged.
-- Scrolling again stops the coast. To stop it by only resting two fingers on
+- Settings → Chats → Touchpad momentum, off by default: flick with two
+  fingers and the list coasts to a stop, as in Chromium. A second flick in the
+  same direction goes faster. Mouse wheels are unchanged.
+- Scrolling again stops the coast. With momentum on, to stop it by only resting two fingers on
   the touchpad, put `{"contact_stop": true}` in
   `~/.config/omarchy/touchpad-momentum.json` and restart the shell. This needs
   read access to the touchpad's `/dev/input` device, which usually means being
@@ -175,7 +176,7 @@ them keeps the chat list warm in the resident service.
 |---|---|
 | Reading | Mark read on open, mark read on reply, show me online (needed to see presence and to show typing) |
 | Notifications | Desktop notifications, what popups show, reply from the notification, sound, unread badge, status colors, dropdown size |
-| Chats | Signature, Enter sends, chat photos, list density, time format, message box height |
+| Chats | Signature, Enter sends, chat photos, list density, time format, message box height, touchpad momentum |
 | Media | Automatic downloads, chat photo refresh |
 | Sync & storage | Background sync, start with the system, Quit, letting AI agents use WhatsApp, removing it from this computer, storage used |
 | Accounts | One card per account, link another |

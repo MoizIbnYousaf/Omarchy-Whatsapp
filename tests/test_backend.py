@@ -3121,7 +3121,7 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(
             {name: defaults[name] for name in backend_module.UI_PREFERENCES},
             {"read_on_reply": False, "show_online": False, "notify_reply": True,
-             "bar_icon_status": True, "enter_sends": True,
+             "bar_icon_status": True, "touchpad_momentum": False, "enter_sends": True,
              "show_avatars": True, "auto_refresh_avatars": False,
              "rail_density": "comfortable", "rail_width": 0,
              "app_lock_timeout": 15},
@@ -3130,7 +3130,7 @@ class BackendTests(unittest.TestCase):
             "read_on_reply": False, "enter_sends": False,
             "show_avatars": False, "auto_refresh_avatars": False,
             "rail_density": "compact", "bar_icon_status": False,
-            "app_lock_timeout": 0,
+            "touchpad_momentum": True, "app_lock_timeout": 0,
         })
         self.assertFalse(updated["read_on_reply"])
         self.assertEqual(updated["rail_density"], "compact")
@@ -3138,10 +3138,11 @@ class BackendTests(unittest.TestCase):
         self.assertFalse(status["enter_sends"])
         self.assertFalse(status["show_avatars"])
         self.assertFalse(status["bar_icon_status"])
+        self.assertTrue(status["touchpad_momentum"])
         self.assertEqual(status["rail_density"], "compact")
         self.assertEqual(status["app_lock_timeout"], 0)
         for bad in ({"read_on_reply": "yes"}, {"rail_density": "tiny"},
-                    {"enter_sends": 1}, {"bar_icon_status": "off"},
+                    {"enter_sends": 1}, {"bar_icon_status": "off"}, {"touchpad_momentum": 1},
                     {"app_lock_timeout": 5}, {"app_lock_timeout": True}):
             with self.assertRaisesRegex(backend_module.OmaWhatsAppError, "unsupported value"):
                 self.backend.settings(bad)

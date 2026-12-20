@@ -132,6 +132,8 @@ old player stops immediately and paused video retains its decoded frame.
 scrolling; the handler only watches it, estimates the speed when the fingers
 lift, and moves the view along Chromium's fling curve (`momentum/Fling.js`).
 Mouse wheels, zooming and platforms that already send momentum are left alone.
+The `touchpad_momentum` preference (off by default) reaches every view through
+the `momentum/Preferences.qml` singleton, which the service keeps in step.
 
 ## Installation and first-run setup
 

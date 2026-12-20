@@ -9,7 +9,8 @@ QtObject {
   property string status: "starting"
   property Process listener: Process {
     command: ["python3", String(Qt.resolvedUrl("../../../bin/omawhatsapp_touchpad_contact.py")).replace(/^file:\/\//, "")]
-    running: true
+    // Only while momentum is on; the helper itself still needs contact_stop.
+    running: Preferences.enabled
     stdout: SplitParser {
       onRead: function(data) {
         if (data === "grab") contacts.grabbed()
