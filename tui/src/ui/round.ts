@@ -3,8 +3,7 @@ import type { Ctx } from "./ctx.ts"
 import type { Ui } from "./state.ts"
 
 // Truly round corners, where the terminal draws kitty images: a bubble's
-// corners, the ends of a capsule and the circles behind initials. Each is an
-// image of a few cells, its curve smoothed from the shape's fill into the
+// corners and the ends of a capsule. Each is an image of a cell or two, its curve smoothed from the shape's fill into the
 // surface under it, sent once for each shape and pair of colours and placed
 // wherever that pair meets, so a screen of bubbles needs a few dozen of them.
 // Everywhere else, and whenever a corner can't be an image, the block glyphs
@@ -24,20 +23,14 @@ const BOTH = TOP | BOTTOM
 const BUBBLE = 8
 /** Colours a hover or a veil never changes: text cells beside it with packed colours keep theirs too. */
 const FIXED = 16
-/**
- * The circle behind the initials of a chat, four cells wide and two tall. A cell is text or an
- * image, never both, so the letters are drawn over the middle of its first row as cells of the
- * fill, and the circle is cut flat at the top just where those cells end.
- */
-const FACE = 32
 /** A whole circle, as large as contact pictures are drawn in the details. */
 const DISC = 64
 
 const DISC_COLUMNS = 12
 const DISC_ROWS = 5
 
-const columnsOf = (shape: number) => (shape === DISC ? DISC_COLUMNS : shape === FACE ? 4 : shape & BUBBLE ? 2 : 1)
-const rowsOf = (shape: number) => (shape === DISC ? DISC_ROWS : shape === FACE ? 2 : 1)
+const columnsOf = (shape: number) => (shape === DISC ? DISC_COLUMNS : shape & BUBBLE ? 2 : 1)
+const rowsOf = (shape: number) => (shape === DISC ? DISC_ROWS : 1)
 
 /** The most images there are at once. Past it, a corner that has none draws as its glyph. */
 const MAX_ROUND = 320
@@ -200,17 +193,14 @@ function render(shape: number, columns: number, rows: number, w: number, h: numb
   // The straight edges, as if on the left: a half block's own, where the rows between draw one.
   const edge = shape & BUBBLE ? w - Math.round(w / 2) : 0
   const radius = Math.min(h / 2, columns * w - edge)
-  // A whole circle's own radius and middle.
-  const whole = Math.min(columns * w, rows * h) / 2
-  const middle = shape === FACE ? Math.sqrt(Math.max(0, whole * whole - w * w)) : (rows * h) / 2
   for (let y = 0; y < height; y++) {
     const py = (y + 0.5) / scale
     for (let x = 0; x < width; x++) {
       const px = ((shape & RIGHT ? width - 1 - x : x) + 0.5) / scale
       // How far outside the shape the pixel's centre is: inside is negative.
       let away: number
-      if (shape === DISC || shape === FACE) {
-        away = Math.hypot(px - (columns * w) / 2, py - middle) - whole
+      if (shape === DISC) {
+        away = Math.hypot(px - (columns * w) / 2, py - (rows * h) / 2) - Math.min(columns * w, rows * h) / 2
       } else if (shape & TOP && px < edge + radius && py < radius) {
         away = Math.hypot(px - edge - radius, py - radius) - radius
       } else if (shape & BOTTOM && px < edge + radius && py > h - radius) {
@@ -357,7 +347,7 @@ function frostRound(ctx: Ctx, at: number, sheet: number, tint: number, glow: num
   recolour(ctx, store, at, round, round.fill === sheet ? frosted : round.fill, round.under === sheet ? frosted : round.under)
 }
 
-/** The half blocks a bubble's sides and the foot of an initials tile are drawn with. */
+/** The half blocks a bubble's sides and the foot of a glass band are drawn with. */
 const isSide = (char: number) => char === 0x2590 || char === 0x258c || char === 0x2580
 
 /**
@@ -381,6 +371,6 @@ function roundStats(ui: Ui) {
 }
 
 export {
-  BOTH, BOTTOM, BUBBLE, clearRounds, DISC, DISC_COLUMNS, DISC_ROWS, drawRound, drawRoundPacked, drawRoundRgb, FACE, frostRound, isSide, LEFT, restyleRound, restyleSide, RIGHT,
+  BOTH, BOTTOM, BUBBLE, clearRounds, DISC, DISC_COLUMNS, DISC_ROWS, drawRound, drawRoundPacked, drawRoundRgb, frostRound, isSide, LEFT, restyleRound, restyleSide, RIGHT,
   roundsOn, roundStats, tidyRounds, TOP, useRounds,
 }

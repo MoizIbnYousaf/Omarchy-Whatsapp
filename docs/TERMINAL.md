@@ -279,10 +279,10 @@ picture.
 
 In kitty mode the corners of bubbles, the ends of capsules, buttons and
 fields and the selected chat's row are true curves instead of block
-characters. Initials beside a message are a pill; in the chat list and the
-header they are a circle, as contact pictures are, for a person and a group
-alike, cut flat just above the letters. Each is a picture of a few cells, made
-by code in the shape's own colours, sent once for each shape and pair of
+characters. Initials are a capsule one row tall, for a person and a group
+alike: beside a message, and in the chat list and the header on the row of the
+chat's name. Each is a picture one or two cells wide, made by code in the
+shape's own colours, sent once for each shape and pair of
 colours and shared by every place that uses it. There are at most 320 of them,
 in about 8 MiB; past that, a new one draws as its block character until older
 ones make room. A hover or a dialog's veil gets pictures for its final colours

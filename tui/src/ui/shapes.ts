@@ -3,7 +3,7 @@ import type { Chat } from "../core/model.ts"
 import { hash, initials } from "../core/text.ts"
 import { fill, put, type Ctx } from "./ctx.ts"
 import { drawAvatar } from "./images.ts"
-import { BOTH, BOTTOM, drawRound, drawRoundRgb, FACE, LEFT, RIGHT, roundsOn, TOP } from "./round.ts"
+import { BOTH, BOTTOM, drawRound, drawRoundRgb, LEFT, RIGHT, roundsOn, TOP } from "./round.ts"
 import { BG, TONE } from "./tokens.ts"
 import { hit, type Act } from "./touch.ts"
 
@@ -113,20 +113,21 @@ function lettersFor(chat: Chat) {
 /**
  * A chat's avatar: its picture where one draws, else its initials on its identity colour. Two
  * rows tall it is a tile, the initials on top and a half-block row under them, rounded for a
- * person and square for a group; one row tall it is a chip. Where corners are images both are
- * round: see `roundTile`. Four columns either way.
+ * person and square for a group; one row tall it is a chip. Where corners are images it is the
+ * capsule a sender has beside a bubble, on the first row alone: letters stand in the middle of a
+ * row, never between two. Four columns either way.
  */
 const tileRect: Rect = { x: 0, y: 0, columns: 4, rows: 1 }
 
 function avatarTile(ctx: Ctx, x: number, y: number, rows: number, chat: Chat, surface: number, clip: Rect) {
   const { s, ui } = ctx
-  const tall = rows >= 2 ? 2 : 1
   tileRect.x = x
   tileRect.y = y
-  tileRect.rows = tall
+  tileRect.rows = rows >= 2 ? 2 : 1
   if (drawAvatar(ctx, tileRect, chat, surface)) {
     return
   }
+  const round = roundsOn(ctx)
   const tone = avatarTone(ctx, chat)
   const letters = lettersFor(chat)
   const group = isGroupChat(chat)
@@ -146,28 +147,14 @@ function avatarTile(ctx: Ctx, x: number, y: number, rows: number, chat: Chat, su
     put(ctx, x + 1, y, letters, s.pill(tone), clip)
     put(ctx, x + 3, y, "▌", edge, clip)
   }
-  if (tall === 2) {
+  if (rows >= 2 && !round) {
     put(ctx, x, y + 1, group ? "▀▀▀▀" : "▝▀▀▘", edge, clip)
   }
-  roundTile(ctx, x, y, tall, letters, tone, surface, clip)
-}
-
-/**
- * Rounds an initials tile four columns wide and drawn already, where corners are images: a circle
- * where it is two rows tall, as a contact's picture is, and a pill where it is one.
- */
-function roundTile(ctx: Ctx, x: number, y: number, rows: number, letters: string, tone: number, surface: number, clip: Rect) {
-  if (!roundsOn(ctx)) {
-    return
-  }
-  const { s } = ctx
-  const color = s.rgbOf(s.pill(tone))
-  const under = s.rgbOf(s.style(surface, TONE.fg))
-  if (rows < 2) {
+  if (round) {
+    const color = s.rgbOf(s.pill(tone))
+    const under = s.rgbOf(s.style(surface, TONE.fg))
     drawRoundRgb(ctx, x, y, LEFT | BOTH, color, under, clip)
     drawRoundRgb(ctx, x + 3, y, RIGHT | BOTH, color, under, clip)
-  } else if (drawRoundRgb(ctx, x, y, FACE, color, under, clip)) {
-    put(ctx, x + 1, y, letters, s.pill(tone), clip)
   }
 }
 
