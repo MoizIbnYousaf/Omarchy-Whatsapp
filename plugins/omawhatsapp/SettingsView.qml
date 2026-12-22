@@ -232,7 +232,7 @@ Rectangle {
   readonly property var demoAbout: ({
     app_version: "0.14.0", install_mode: "standalone", wacli_version: "0.18.3",
     wacli_minimum_version: "0.17.1", wacli_tested_version: "0.18.3",
-    stores: [{ account: "work", label: "work", database_bytes: 18874368,
+    stores: [{ account: "work", label: "work", database_bytes: 18874368, message_count: 12345,
                media_bytes: 262144000, media_files: 1240 }],
     avatar_cache_bytes: 1572864
   })
@@ -425,7 +425,10 @@ Rectangle {
       var stores = Array.isArray(about.stores) ? about.stores : []
       for (var i = 0; i < stores.length; i++) {
         var label = multi ? " · " + (stores[i].label || stores[i].account || "primary") : ""
-        rows.push({ kind: "info", title: "Messages" + label, value: megabytes(stores[i].database_bytes) })
+        var count = stores[i].message_count
+        rows.push({ kind: "info", title: "Messages" + label,
+          value: megabytes(stores[i].database_bytes)
+            + (typeof count === "number" ? " · " + count + (count === 1 ? " message" : " messages") : "") })
         rows.push({ kind: "info", title: "Downloaded media" + label,
           value: megabytes(stores[i].media_bytes) + " · " + stores[i].media_files + " files" })
       }

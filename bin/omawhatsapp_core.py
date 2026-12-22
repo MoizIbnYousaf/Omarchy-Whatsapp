@@ -2679,10 +2679,17 @@ class Backend:
                 if (account.store_dir / name).is_file()
             )
             media_bytes, media_files, truncated = self._tree_size(account.store_dir / "media")
+            message_count = None
+            try:
+                with closing(self._connect(account)) as connection:
+                    message_count = connection.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
+            except (OmaWhatsAppError, sqlite3.Error, OSError):
+                pass
             stores.append({
                 "account": account.name, "label": account.label,
                 "database_bytes": database, "media_bytes": media_bytes,
                 "media_files": media_files, "media_truncated": truncated,
+                "message_count": message_count,
             })
         avatar_bytes, avatar_files, _ = self._tree_size(self.state_dir / "avatars")
         return {
@@ -3668,8 +3675,8 @@ class Backend:
             else (account or self.active).store_dir
         return store / "wacli.db"
 
-    def _connect(self) -> sqlite3.Connection:
-        database = self._database()
+    def _connect(self, account: Account | None = None) -> sqlite3.Connection:
+        database = self._database(account=account)
         if not database.is_file():
             raise OmaWhatsAppError("WhatsApp has not synced yet.")
         connection = sqlite3.connect(
