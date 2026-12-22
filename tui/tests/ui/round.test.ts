@@ -1,5 +1,5 @@
-// Round corners in kitty mode: small images at a bubble's corners and a capsule's ends, in
-// the shape's own colours. Checked as the bytes a kitty terminal would get and
+// Round corners in kitty mode: small images at a bubble's corners and a capsule's ends, and a
+// poll's bars, in the shape's own colours. Checked as the bytes a kitty terminal would get and
 // the cells that place them. Synthetic demo only.
 import { fallback } from "../../src/core/theme.ts"
 import { imagesFarewell, toggleImages } from "../../src/ui/images.ts"
@@ -176,6 +176,50 @@ describe("round corners", () => {
       // Nothing of it under them.
       for (let column = 0; column < 4; column++) expect(h.app.cell(x + column, y + 1).text.trim()).toBe("")
     }
+  })
+
+  test("a poll's bars are thin and round, and filled to an eighth of a cell", async () => {
+    const h = await open("alt+1")
+    const images = new Map<number, Sent>()
+    /** An option's bar: its images side by side, `[column, row]` in their pixels, two to each of a cell's. */
+    const barOf = (option: string) => {
+      for (const [id, image] of sentImages(h.app.graphics())) images.set(id, image)
+      const at = h.app.find(option)!
+      const cells = Array.from({ length: 20 }, (_, column) => images.get(cornerAt(h, at.x + 7 + column, at.y))!)
+      expect(cornerAt(h, at.x + 27, at.y)).toBe(0)
+      return { look: (x: number, y: number) => pixel(cells[Math.floor(x / 16)]!, x % 16, y), ids: new Set(cells) }
+    }
+    const under = String(h.app.cell(h.app.find("Aurora")!.x, h.app.find("Aurora")!.y).bg)
+    const aurora = barOf("Aurora")
+    const basalt = barOf("Basalt")
+    const fill = aurora.look(100, 16)
+    const track = aurora.look(300, 16)
+    expect(new Set([fill, track, under]).size).toBe(3)
+    // Six of a cell's sixteen rows of pixels, in the middle: the bars of two rows never touch.
+    for (const x of [100, 300]) for (const [y, color] of [[9, under], [10, x === 100 ? fill : track], [21, x === 100 ? fill : track], [22, under]] as const) expect(aurora.look(x, y)).toBe(color)
+    // Round at both ends of the bar and where the filled part stops.
+    for (const [x, y] of [[0, 10], [0, 21], [319, 10], [319, 21]] as const) expect(aurora.look(x, y)).toBe(under)
+    // Two of three votes and one of three: 107 and 53 of the bar's 160 eighths.
+    for (const [bar, stop] of [[aurora, 214], [basalt, 106]] as const) {
+      expect(bar.look(stop - 2, 16)).toBe(fill)
+      expect(bar.look(stop + 1, 16)).toBe(track)
+      expect(bar.look(stop - 1, 10)).toBe(track)
+      expect(bar.ids.size).toBeLessThanOrEqual(6)
+    }
+    // All of the votes fill it to its end; none leave the track alone.
+    const { state } = h.client
+    state.messages = state.messages.map((message) => (message.poll ? { ...message, poll: { ...message.poll, options: message.poll.options.map((option, index) => ({ ...option, votes: index ? 0 : 3 })) } } : message))
+    h.app.frame.redraw()
+    await h.flush()
+    expect(h.screen()).toContain("100%")
+    const all = barOf("Aurora")
+    const none = barOf("Basalt")
+    for (const x of [8, 100, 200, 312]) {
+      expect(all.look(x, 16)).toBe(fill)
+      expect(none.look(x, 16)).toBe(track)
+    }
+    expect(all.look(319, 10)).toBe(under)
+    expect(none.ids.size).toBe(3)
   })
 
   test("blocks, off and ASCII draw glyphs, whatever the terminal could show", async () => {

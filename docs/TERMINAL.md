@@ -66,7 +66,8 @@ The home screen shows shortcuts beside actions when they fit. In the chat
 list, a **+N** opens the accounts menu when N accounts are hidden. The active
 account stays visible. Clearing a search keeps the account and chat view.
 A poll result is a thin bar, a heavy line over a light one (`#` over `.` in
-ASCII), so filled and empty stay apart even in monochrome.
+ASCII), so filled and empty stay apart even in monochrome. Where pictures are
+[Kitty graphics](#images) it is a smooth bar with round ends.
 
 - **Chat list (rail)**: `Chats` with the new chat `✎`, settings `⛭` and hide
   `«` buttons, a `DEMO` capsule on synthetic data and a dot for the link
@@ -281,13 +282,14 @@ In kitty mode the corners of bubbles, the ends of capsules, buttons and
 fields and the selected chat's row are true curves instead of block
 characters. Initials are a capsule one row tall, for a person and a group
 alike: beside a message, and in the chat list and the header on the row of the
-chat's name. Each is a picture one or two cells wide, made by code in the
-shape's own colours, sent once for each shape and pair of
-colours and shared by every place that uses it. There are at most 320 of them,
-in about 8 MiB; past that, a new one draws as its block character until older
-ones make room. A hover or a dialog's veil gets pictures for its final colours
-only: while it fades, a corner keeps the nearer end. Text, layout and taps are
-the same in every mode.
+chat's name. A poll's bars are thin, with round ends over a quiet track, and
+filled to the nearest eighth of a cell. Each is made of pictures one or two
+cells wide, drawn by code in the shape's own colours, sent once for each shape
+and pair of colours and shared by every place that uses it. There are at most
+320 of them, in about 8 MiB; past that, a new one draws as its block character
+until older ones make room. A hover or a dialog's veil gets pictures for its
+final colours only: while it fades, a corner keeps the nearer end. Text,
+layout and taps are the same in every mode.
 
 A tap on a picture or `o` on its message opens the **media viewer**: the picture as
 large as the screen allows, on a dark backdrop made from its own colours. The

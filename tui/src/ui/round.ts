@@ -3,7 +3,8 @@ import type { Ctx } from "./ctx.ts"
 import type { Ui } from "./state.ts"
 
 // Truly round corners, where the terminal draws kitty images: a bubble's
-// corners and the ends of a capsule. Each is an image of a cell or two, its curve smoothed from the shape's fill into the
+// corners, the ends of a capsule and the bars of a poll. Each is an image of
+// a cell or two, its curve smoothed from the shape's fill into the
 // surface under it, sent once for each shape and pair of colours and placed
 // wherever that pair meets, so a screen of bubbles needs a few dozen of them.
 // Everywhere else, and whenever a corner can't be an image, the block glyphs
@@ -23,6 +24,20 @@ const BOTH = TOP | BOTTOM
 const BUBBLE = 8
 /** Colours a hover or a veil never changes: text cells beside it with packed colours keep theirs too. */
 const FIXED = 16
+/**
+ * One cell of a thin bar, its track included. How far the filled part reaches into the cell is in
+ * the bits from REACH up, in eighths of its width. A bar's cells but its ends and the one or two
+ * its filled part stops in are all alike, so a bar of any length and share needs a few images.
+ */
+const BAR = 32
+const REACH = 8
+/** The filled part runs on past the cell. */
+const FULL = 255
+/** The cell a bar's round start or end is in. */
+const START = 2
+const FINISH = 4
+/** How much of the fill's colour the track has: as much as the light line it stands for. */
+const TRACK = 0.25
 /** A whole circle, as large as contact pictures are drawn in the details. */
 const DISC = 64
 
@@ -183,6 +198,25 @@ function roundFor(ctx: Ctx, store: Rounds, shape: number, fill: number, under: n
   return round
 }
 
+/** How much of a pixel a shape covers whose edge is `away` cell pixels from its centre: inside is negative. */
+const covered = (away: number, scale: number) => Math.max(0, Math.min(1, 0.5 - away * scale))
+
+/** Half a bar's height: about a sixth of the cell's, on whole pixels so it has sharp edges and is centred. */
+const barRadius = (h: number) => (h - 2 * Math.round(h / 3)) / 2
+
+/** How much of the fill's colour a pixel of a bar's cell has: the filled part over the fainter track. */
+function barCover(shape: number, px: number, py: number, w: number, h: number, scale: number) {
+  const radius = barRadius(h)
+  const reach = shape >> REACH
+  // Where the middles of the round ends are, or past the cell where it has none.
+  const from = shape & START ? radius : -w
+  const to = shape & FINISH ? w - radius : 2 * w
+  const tip = reach === FULL ? to : Math.min(to, (reach * w) / 8 - radius)
+  const track = covered(Math.hypot(px - Math.max(from, Math.min(to, px)), py - h / 2) - radius, scale)
+  const filled = reach ? covered(Math.hypot(px - Math.max(from, Math.min(tip, px)), py - h / 2) - radius, scale) : 0
+  return 1 - (1 - TRACK * track) * (1 - filled)
+}
+
 /** A shape's pixels: how much of each the fill covers, blended into the surface under it. */
 function render(shape: number, columns: number, rows: number, w: number, h: number, fill: number, under: number) {
   // Whole pixels for each of the cell's, so its straight edges stay sharp.
@@ -197,18 +231,18 @@ function render(shape: number, columns: number, rows: number, w: number, h: numb
     const py = (y + 0.5) / scale
     for (let x = 0; x < width; x++) {
       const px = ((shape & RIGHT ? width - 1 - x : x) + 0.5) / scale
-      // How far outside the shape the pixel's centre is: inside is negative.
-      let away: number
-      if (shape === DISC) {
-        away = Math.hypot(px - (columns * w) / 2, py - (rows * h) / 2) - Math.min(columns * w, rows * h) / 2
+      let cover: number
+      if (shape & BAR) {
+        cover = barCover(shape, px, py, w, h, scale)
+      } else if (shape === DISC) {
+        cover = covered(Math.hypot(px - (columns * w) / 2, py - (rows * h) / 2) - Math.min(columns * w, rows * h) / 2, scale)
       } else if (shape & TOP && px < edge + radius && py < radius) {
-        away = Math.hypot(px - edge - radius, py - radius) - radius
+        cover = covered(Math.hypot(px - edge - radius, py - radius) - radius, scale)
       } else if (shape & BOTTOM && px < edge + radius && py > h - radius) {
-        away = Math.hypot(px - edge - radius, py - h + radius) - radius
+        cover = covered(Math.hypot(px - edge - radius, py - h + radius) - radius, scale)
       } else {
-        away = Math.max(edge - px, py - h)
+        cover = covered(Math.max(edge - px, py - h), scale)
       }
-      const cover = Math.max(0, Math.min(1, 0.5 - away * scale))
       const at = (y * width + x) * 4
       for (let channel = 0; channel < 3; channel++) {
         const shift = 16 - channel * 8
@@ -278,6 +312,26 @@ function drawRoundPacked(ctx: Ctx, x: number, y: number, shape: number, style: n
 function drawRound(ctx: Ctx, x: number, y: number, shape: number, surface: number, on: number, clip: Rect) {
   const store = roundsOf(ctx)
   return !!store && drawRoundRgb(ctx, x, y, shape, surfaceRgb(ctx, store, surface), surfaceRgb(ctx, store, on), clip)
+}
+
+/**
+ * Draws a thin bar with round ends, `columns` cells long and centred in its row, `share` of it
+ * filled over a quiet track. The filled part stops at the nearest eighth of a cell, and one that is
+ * not empty is a dot at least. Its cells are drawn already: one with no image keeps its glyph.
+ */
+function drawBar(ctx: Ctx, x: number, y: number, columns: number, share: number, fill: number, under: number, clip: Rect) {
+  const store = roundsOf(ctx)
+  if (!store) {
+    return
+  }
+  // The filled part's round end in eighths of a cell: it takes a dot's half, and can begin in the cell before.
+  const tip = Math.ceil((barRadius(store.height) * 8) / store.width)
+  const filled = share > 0 ? Math.max(2 * tip, Math.round(Math.min(1, share) * columns * 8)) : 0
+  for (let at = 0; at < columns; at++) {
+    const into = filled - at * 8
+    const reach = into <= 0 ? 0 : into >= 8 + tip ? FULL : into
+    drawRoundRgb(ctx, x + at, y, BAR | (at === 0 ? START : 0) | (at === columns - 1 ? FINISH : 0) | (reach << REACH), fill, under, clip)
+  }
 }
 
 function surfaceRgb(ctx: Ctx, store: Rounds, surface: number) {
@@ -371,6 +425,6 @@ function roundStats(ui: Ui) {
 }
 
 export {
-  BOTH, BOTTOM, BUBBLE, clearRounds, DISC, DISC_COLUMNS, DISC_ROWS, drawRound, drawRoundPacked, drawRoundRgb, frostRound, isSide, LEFT, restyleRound, restyleSide, RIGHT,
+  BOTH, BOTTOM, BUBBLE, clearRounds, DISC, DISC_COLUMNS, DISC_ROWS, drawBar, drawRound, drawRoundPacked, drawRoundRgb, frostRound, isSide, LEFT, restyleRound, restyleSide, RIGHT,
   roundsOn, roundStats, tidyRounds, TOP, useRounds,
 }

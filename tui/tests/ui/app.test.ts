@@ -653,7 +653,6 @@ describe("looks", () => {
 
   test("each poll option has its own thin bar, filled and empty told apart without colour", async () => {
     const modes: HarnessOptions[] = [
-      { graphics: true, env: { OMAWHATSAPP_IMAGES: "kitty" } },
       { env: { OMAWHATSAPP_IMAGES: "blocks" } },
       {},
       { colors: "256" },

@@ -40,8 +40,8 @@ export interface CardLine {
   lead?: boolean
   /** A row of the quoted reply's inset, on its own surface. */
   inset?: boolean
-  /** A poll option's meter: where it starts in the row, its width, its share and whether it is your vote. */
-  meter?: { at: number; width: number; value: number; mine: boolean }
+  /** A poll option's bar: where it starts in the row, how long it is and how much of it is filled. */
+  meter?: { at: number; width: number; value: number }
   /** A voice note's waveform: where it starts in the row, its width, and its samples. */
   wave?: { at: number; width: number; samples: readonly number[] }
 }
@@ -197,7 +197,7 @@ export function contentLines(message: Message, glyphs: Glyphs, width: number, al
         ],
         wrap: false,
         part: `poll:${index}`,
-        meter: { at: widthOf(lead), width: barWidth, value: share, mine: option.mine === true },
+        meter: { at: widthOf(lead), width: barWidth, value: share },
       })
     }
     lines.push({ segs: [seg(`${total} vote${total === 1 ? "" : "s"}${poll.selectable > 1 ? ` · up to ${poll.selectable}` : ""}  `, TONE.tertiary), chip("Vote")], wrap: false, part: "votes" })
