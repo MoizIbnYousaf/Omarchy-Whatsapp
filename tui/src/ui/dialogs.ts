@@ -19,6 +19,7 @@ import { move, MOTION, pace, spaceOf } from "./look.ts"
 import type { AgentDescription } from "./primitives.ts"
 import { dialogTable } from "./registry.ts"
 import { onAct } from "./pointer.ts"
+import { BOTTOM, drawRound, RIGHT, roundsOn, TOP } from "./round.ts"
 import { TABS } from "./state.ts"
 import { QUICK } from "./timeline.ts"
 import { BG, TONE } from "./tokens.ts"
@@ -259,7 +260,10 @@ function drawList(ctx: Ctx, rect: Rect, items: readonly Item[], empty: string) {
       fill(ctx, whole, s.style(surface, TONE.fg))
       for (let row = 0; row < rows; row++) {
         put(ctx, rect.x, y + row, ui.prefs.ascii ? ">" : g.gutter, s.style(surface, TONE.accent, BOLD), whole)
-        if (!ui.prefs.ascii && s.gutters === "caps") put(ctx, rect.x + rect.columns - 1, y + row, g.capRight, s.cap(BG.selected, BG.sheet), whole)
+        if (roundsOn(ctx)) {
+          const corners = (row === 0 ? TOP : 0) | (row === rows - 1 ? BOTTOM : 0)
+          if (corners) drawRound(ctx, rect.x + rect.columns - 1, y + row, RIGHT | corners, BG.selected, BG.sheet, whole)
+        } else if (!ui.prefs.ascii && s.gutters === "caps") put(ctx, rect.x + rect.columns - 1, y + row, g.capRight, s.cap(BG.selected, BG.sheet), whole)
       }
     }
     drawRow(ctx, line, item, surface, keys)

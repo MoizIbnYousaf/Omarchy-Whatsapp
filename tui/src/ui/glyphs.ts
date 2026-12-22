@@ -107,7 +107,7 @@ const unicode: Glyphs = {
   pinned: "⚲", muted: "⊘", mention: "@", search: "⌕", account: "▾", back: "‹", forwarded: "⤷", star: "★", quote: "▎",
   ticks: { pending: "◷", sent: "✓", delivered: "✓✓", read: "✓✓", played: "✓✓•", error: "!" },
   kinds: { photo: "◫", video: "►", gif: "◫", sticker: "◈", voice: "♪", document: "▤", location: "⌖", contact: "◎", poll: "≡" },
-  pollOn: "●", pollOff: "○", meterOn: "█", meterOff: "─", waveform: ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"], play: "►", record: "●",
+  pollOn: "●", pollOff: "○", meterOn: "━", meterOff: "─", waveform: ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"], play: "►", record: "●",
   spinner: ["◜", "◝", "◞", "◟"], typing: ["•∙∙", "∙•∙", "∙∙•"], ellipsis: "…", dot: " · ", thumb: "▕", up: "↑", down: "↓", unheard: "•", tailIn: "▗", tailOut: "▖", times: "×", noteInfo: "●", noteWarn: "▲", noteError: "✕", attach: "+",
   boxRule: "━", underline: "━", location: "⌖", contact: "◎", document: "▤", arrow: "›",
   send: "➤", close: "×", menu: "≡", stop: "■", more: "⋯",
@@ -142,12 +142,6 @@ const ascii: Glyphs = {
   zoomIn: "+", zoomOut: "-", save: "s", download: "v", imageTile: "[img]",
 }
 
-// Without colour (or with only sixteen) a meter's empty part can't be told from its full part by
-// shade alone: it is a lighter texture there.
-const plainUnicode: Glyphs = { ...unicode, meterOff: "░" }
-const plainNerd: Glyphs = { ...nerd, meterOff: "░" }
-
-export function glyphsFor(set: "unicode" | "nerd" | "ascii", colors = "truecolor") {
-  const plain = colors === "none" || colors === "16"
-  return set === "ascii" ? ascii : set === "nerd" ? (plain ? plainNerd : nerd) : plain ? plainUnicode : unicode
+export function glyphsFor(set: "unicode" | "nerd" | "ascii") {
+  return set === "ascii" ? ascii : set === "nerd" ? nerd : unicode
 }

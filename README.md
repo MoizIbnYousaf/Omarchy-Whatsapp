@@ -25,7 +25,7 @@ messages go only to WhatsApp.
 |---|---|---|
 | Opens with | The bar icon, the Apps menu or your shortcut | `omawhatsapp tui` |
 | Runs on | Quickshell, in the Omarchy shell | Node.js 24, in any true-colour terminal, from 40×12 to ultrawide |
-| Pictures | Native image views and a media viewer | Kitty graphics on kitty and Ghostty, half blocks elsewhere, a full-screen viewer |
+| Pictures | Native image views and a media viewer | Kitty graphics on kitty, Ghostty and Rex, half blocks elsewhere, a full-screen viewer |
 | At its best | Quick replies from the bar, notifications, video | Keyboard-first work in any terminal window, at any size |
 | Notifications, read receipts, typing | Yes, as the phone does | Left to the desktop app: the terminal marks nothing read and sends no typing or presence |
 
@@ -246,7 +246,7 @@ changes a binding for both. A few to start with:
 
 ### Pictures
 
-Photos, albums, stickers and contact pictures draw as real pictures: Kitty graphics with Unicode placeholders on kitty and Ghostty, so
+Photos, albums, stickers and contact pictures draw as real pictures: Kitty graphics with Unicode placeholders on kitty, Ghostty and Rex, so
 they scroll and clip like text; dithered half blocks on other true-colour
 terminals; text cards elsewhere. Videos and GIFs show as a `▶` tile. A tap
 on a picture, or `o` on its message, opens a full-screen viewer. Every picture is decoded by the app's isolated, bounded media worker

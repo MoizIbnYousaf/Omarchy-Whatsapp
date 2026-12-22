@@ -25,7 +25,7 @@
                       │   Focus previous pane           Terminal · moves focus…     unassigned   │
 ▎ ▐LO▌ Lab Ops        │   Focus next pane                                           unassigned   │
 ▎ ▝▀▀▘ work · Rack 3 i╰──────────────────────────────────────────────────────────────────────────╯
-                                           ▐ ○ Basalt ███████─────────────  33% ▌
+                                           ▐ ○ Basalt ━━━━━━━─────────────  33% ▌
                                            ▐ 3 votes   Vote               17:54 ▘
 
                                        SR  ▗ Sam Rivera                                 ▖

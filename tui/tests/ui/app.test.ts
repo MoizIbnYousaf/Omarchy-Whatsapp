@@ -5,7 +5,7 @@ import { BackendError, type Backend, type Reply } from "../../src/core/model.ts"
 import { allowAgent } from "../../src/ui/agent-policy.ts"
 import { REVIEW_SETTLE_MS } from "../../src/ui/dialogs.ts"
 import { describe, expect, test } from "../expect.ts"
-import { harness, NOW } from "../harness.ts"
+import { harness, NOW, type HarnessOptions } from "../harness.ts"
 
 /** A demo backend that records every command it's given. */
 function spy(options: { fail?: string; uncertain?: boolean; rich?: boolean } = {}) {
@@ -649,6 +649,24 @@ describe("looks", () => {
     const screen = h.screen()
     expect(screen).toContain("+---")
     expect(screen).not.toContain("╭")
+  })
+
+  test("each poll option has its own thin bar, filled and empty told apart without colour", async () => {
+    const modes: HarnessOptions[] = [
+      { env: { OMAWHATSAPP_IMAGES: "blocks" } },
+      {},
+      { colors: "256" },
+      { colors: "16" },
+      { colors: "none" },
+      { env: { OMAWHATSAPP_GLYPHS: "nerd" } },
+    ]
+    for (const options of modes) {
+      const screen = (await harness({ columns: 120, rows: 36, ...options })).screen()
+      expect(screen).toContain("Aurora " + "━".repeat(13) + "─".repeat(7) + "  67%")
+      expect(screen).toContain("Basalt " + "━".repeat(7) + "─".repeat(13) + "  33%")
+    }
+    const ascii = (await harness({ columns: 120, rows: 36, env: { OMAWHATSAPP_ASCII: "1" } })).screen()
+    expect(ascii).toContain("#".repeat(13) + ".".repeat(7))
   })
 
   test("with no colour, the selected rail entry is still marked", async () => {

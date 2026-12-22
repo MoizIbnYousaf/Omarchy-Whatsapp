@@ -40,8 +40,8 @@ export interface CardLine {
   lead?: boolean
   /** A row of the quoted reply's inset, on its own surface. */
   inset?: boolean
-  /** A poll option's meter: where it starts in the row, its width, its share and whether it is your vote. */
-  meter?: { at: number; width: number; value: number; mine: boolean }
+  /** A poll option's bar: where it starts in the row, how long it is and how much of it is filled. */
+  meter?: { at: number; width: number; value: number }
   /** A voice note's waveform: where it starts in the row, its width, and its samples. */
   wave?: { at: number; width: number; samples: readonly number[] }
 }
@@ -189,14 +189,15 @@ export function contentLines(message: Message, glyphs: Glyphs, width: number, al
         segs: [
           seg(option.mine ? glyphs.pollOn : glyphs.pollOff, option.mine ? TONE.accent : TONE.tertiary),
           seg(" " + fit(option.text, nameWidth) + " ", TONE.fg, option.mine ? BOLD : 0),
+          // A heavy line over a light one: each option's bar stays apart from the row above it, and
+          // the filled part shows without colour.
           seg(glyphs.meterOn.repeat(filled), TONE.accent),
-          // The unfilled track stays distinguishable without relying on colour.
           seg(glyphs.meterOff.repeat(barWidth - filled), TONE.faint),
           seg(` ${String(Math.round(share * 100)).padStart(3)}%`, option.mine ? TONE.fg : TONE.tertiary, option.mine ? BOLD : 0),
         ],
         wrap: false,
         part: `poll:${index}`,
-        meter: { at: widthOf(lead), width: barWidth, value: share, mine: option.mine === true },
+        meter: { at: widthOf(lead), width: barWidth, value: share },
       })
     }
     lines.push({ segs: [seg(`${total} vote${total === 1 ? "" : "s"}${poll.selectable > 1 ? ` · up to ${poll.selectable}` : ""}  `, TONE.tertiary), chip("Vote")], wrap: false, part: "votes" })

@@ -8,6 +8,7 @@ import { clock } from "../core/time.ts"
 import { duration, glyphKind } from "./cards.ts"
 import type { Ctx } from "./ctx.ts"
 import { MOTION, pace } from "./look.ts"
+import { BOTH, clearRounds, drawRoundPacked, LEFT, RIGHT, tidyRounds, useRounds } from "./round.ts"
 import type { Prefs, Ui } from "./state.ts"
 import { dialogTable } from "./registry.ts"
 import { BG, TONE } from "./tokens.ts"
@@ -155,8 +156,7 @@ function imageMode(env: Record<string, string | undefined>, colors: ColorDepth, 
   if (!truecolor) {
     return "off"
   }
-  // Rex draws half blocks until a person has confirmed its clients show kitty placeholders.
-  const kitty = env.TERM === "xterm-kitty" || env.TERM === "xterm-ghostty"
+  const kitty = env.TERM === "xterm-kitty" || env.TERM === "xterm-ghostty" || env.TERM === "xterm-rex"
   return kitty && !multiplexed ? "kitty" : "blocks"
 }
 
@@ -179,6 +179,7 @@ function installImages(ui: Ui, client: Client, env: Record<string, string | unde
     onValue: ui.prefs.images === "off" ? "auto" : ui.prefs.images,
   }
   states.set(ui, st)
+  useRounds(ui, mode === "kitty")
   cellAspect = ui.prefs.cell.w / ui.prefs.cell.h
   startSource(st)
   // The lock engaging forgets every decoded picture and deletes what a kitty terminal holds.
@@ -214,6 +215,7 @@ function refreshImages(ui: Ui) {
     return "off"
   }
   st.mode = imageMode(st.env, st.colors, ui.prefs)
+  useRounds(ui, st.mode === "kitty")
   if (st.mode === "off") {
     forgetPictures(st)
   } else {
@@ -239,9 +241,10 @@ function toggleImages(ui: Ui) {
   refreshImages(ui)
 }
 
-/** Drops every decoded picture; the kitty images already sent are deleted at the next frame. */
+/** Drops every decoded picture and round corner; the kitty images already sent are deleted at the next frame. */
 function forgetPictures(st: ImageState) {
   clearAll(st)
+  clearRounds(st.ui, st.deletes)
   for (const original of st.originals.values()) {
     original.abort.abort()
   }
@@ -1163,9 +1166,13 @@ function drawTile(ctx: Ctx, st: ImageState, rect: Rect, clip: Rect, message: Mes
       const accent = st.accent
       const inside = scratch(rect.x, clip.y, rect.columns - 1, clip.rows)
       if (middle >= clip.y && middle < clip.y + clip.rows) {
-        setCluster(frame.cells, x - 1, middle, ctx.g.capLeft, frame.styles.rgb(accent, inset))
+        const cap = frame.styles.rgb(accent, inset)
+        setCluster(frame.cells, x - 1, middle, ctx.g.capLeft, cap)
+        drawRoundPacked(ctx, x - 1, middle, LEFT | BOTH, cap, clip)
         const end = overlayText(ctx, x, middle, label, st.bg, accent, inside)
-        setCluster(frame.cells, Math.min(end, rect.x + rect.columns - 1), middle, ctx.g.capRight, frame.styles.rgb(accent, inset))
+        const last = Math.min(end, rect.x + rect.columns - 1)
+        setCluster(frame.cells, last, middle, ctx.g.capRight, cap)
+        drawRoundPacked(ctx, last, middle, RIGHT | BOTH, cap, clip)
         const tall = rect.rows > 4 ? 1 : 0
         hitRect(ctx.ui.touch, scratch(x - 1, middle - tall, Math.min(end - x + 2, rect.columns), 1 + tall * 2), clip, "img.download", index)
       }
@@ -1335,13 +1342,25 @@ function drawImageMeta(ctx: Ctx, st: ImageState, rect: Rect, clip: Rect, message
   if (y < clip.y || y >= clip.y + clip.rows) {
     return
   }
+  const cap = styles.rgb(glass, inset)
   if (x - 1 >= clip.x) {
-    setCluster(ctx.frame.cells, x - 1, y, "▐", styles.rgb(glass, inset))
+    setCluster(ctx.frame.cells, x - 1, y, "▐", cap)
+    drawRoundPacked(ctx, x - 1, y, LEFT | BOTH, cap, clip)
   }
   const end = overlayText(ctx, x, y, label.text, FG_LIGHT, glass, clip)
   if (end < clip.x + clip.columns) {
-    setCluster(ctx.frame.cells, end, y, "▌", styles.rgb(glass, inset))
+    setCluster(ctx.frame.cells, end, y, "▌", cap)
+    drawRoundPacked(ctx, end, y, RIGHT | BOTH, cap, clip)
   }
+}
+
+/** Before a frame draws: round corners of another theme or cell size go, then the pending deletes. */
+function startImages(ctx: Ctx) {
+  const st = states.get(ctx.ui)
+  if (st) {
+    tidyRounds(ctx, st.deletes)
+  }
+  flushImageDeletes(ctx)
 }
 
 /**
@@ -1373,6 +1392,7 @@ function imagesFarewell(ui: Ui) {
     return ""
   }
   clearAll(st)
+  clearRounds(ui, st.deletes)
   let out = ""
   for (const id of st.deletes) {
     out += `\x1b_Ga=d,d=I,i=${id},q=2\x1b\\`
@@ -1622,6 +1642,6 @@ function whereIs(ctx: Ctx, message: Message) {
 
 export {
   applyGraphics, containFit, drawAvatar, drawBackdrop, drawImageRows, drawSample, drawViewerPicture, imageBox, imageCarriesMeta,
-  flushImageDeletes, imageLabel, veiledByModal, imageMode, imageModeOf, imageStats, imagesFarewell, imagesPossible, installImages, refreshImages, toggleImages, setImageSource, showMetaOnImages, viewable, viewerFilm, viewerPixels, visualKind, whereIs,
+  imageLabel, veiledByModal, imageMode, imageModeOf, imageStats, imagesFarewell, imagesPossible, installImages, refreshImages, toggleImages, setImageSource, showMetaOnImages, startImages, viewable, viewerFilm, viewerPixels, visualKind, whereIs,
 }
 export type { ImageBox, ImageMode }

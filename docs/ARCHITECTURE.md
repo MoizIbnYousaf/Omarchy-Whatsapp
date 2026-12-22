@@ -187,7 +187,10 @@ Installer upgrades preserve that choice.
   Kitty mode, one image sent once. Layout reserves a picture's rows from its
   message alone, so decoding never moves the timeline. Drawing allocates
   nothing once warm, and half blocks add no styles. The demo swaps the worker
-  for `core/synthetic.ts`, which draws its pictures in code.
+  for `core/synthetic.ts`, which draws its pictures in code. In Kitty mode
+  `ui/round.ts` draws the interface's round corners as images as well: one for
+  each shape and pair of colours, at most 320, made in code and deleted with
+  the pictures.
 
 ## Terminal client
 

@@ -10,6 +10,7 @@ import { DIALOGS, registerDialog } from "./dialogs.ts"
 import { containFit, drawBackdrop, drawViewerPicture, imageLabel, viewable, viewerFilm, viewerPixels, visualKind, whereIs } from "./images.ts"
 import { move, onePane, play, tierOf } from "./look.ts"
 import { onAct } from "./pointer.ts"
+import { BOTH, drawRoundPacked, LEFT, RIGHT } from "./round.ts"
 import type { Ui } from "./state.ts"
 import { hit, NOHOVER, NOPRESS } from "./touch.ts"
 
@@ -277,15 +278,23 @@ function band(ctx: Ctx, rect: Rect, color: number) {
   }
 }
 
-/** A capsule of `label` in packed colours; the column after it. Registers its tap when `act` is given. */
-function pill(ctx: Ctx, x: number, y: number, label: string, fg: number, fill: number, under: number, clip: Rect, action: string) {
+/**
+ * A capsule of `label` in packed colours; the column after it. Registers its tap when `act` is
+ * given. `round` ends are for colours that hold still, on a flat surface.
+ */
+function pill(ctx: Ctx, x: number, y: number, label: string, fg: number, fill: number, under: number, clip: Rect, action: string, round = false) {
   const styles = ctx.frame.styles
   if (y < clip.y || y >= clip.y + clip.rows || x + widthOf(label) + 2 > clip.x + clip.columns) {
     return x
   }
-  setCluster(ctx.frame.cells, x, y, ctx.g.capLeft, styles.rgb(fill, under))
+  const cap = styles.rgb(fill, under)
+  setCluster(ctx.frame.cells, x, y, ctx.g.capLeft, cap)
   const end = write(ctx, x + 1, y, label, fg, fill, clip)
-  setCluster(ctx.frame.cells, end, y, ctx.g.capRight, styles.rgb(fill, under))
+  setCluster(ctx.frame.cells, end, y, ctx.g.capRight, cap)
+  if (round) {
+    drawRoundPacked(ctx, x, y, LEFT | BOTH, cap, clip)
+    drawRoundPacked(ctx, end, y, RIGHT | BOTH, cap, clip)
+  }
   if (action) {
     hit(ctx.ui.touch, x, y, end + 1 - x, 1, action as `viewer.${string}`)
   }
@@ -433,7 +442,7 @@ function drawViewer(ctx: Ctx) {
   const middle = room.y + Math.floor((room.rows - 1) / 2)
   if (film) {
     const x = room.x + Math.floor((room.columns - 5) / 2)
-    pill(ctx, x, middle, ` ${ctx.g.play} `, fg, glass, backdrop, room, "viewer.native")
+    pill(ctx, x, middle, ` ${ctx.g.play} `, fg, glass, backdrop, room, "viewer.native", true)
     const seconds = message.duration ? duration(message.duration) : ""
     const label = `${visualKind(message) === "gif" ? "GIF" : "Video"}${seconds ? ` · ${seconds}` : ""} · plays in OmaWhatsApp`
     const shown = widthOf(label) <= room.columns ? label : visualKind(message) === "gif" ? "GIF" : "Video"
@@ -498,7 +507,7 @@ function drawViewer(ctx: Ctx) {
         continue
       }
       const primary = spec.act === "viewer.native"
-      bx = pill(ctx, bx, buttonsY, spec.label, primary ? mix(barColor, hexOf(s.tokens.bg), bars) : text, primary ? mix(barColor, hexOf(s.tokens.accent), bars) : chip, barColor, low, spec.act) + 1
+      bx = pill(ctx, bx, buttonsY, spec.label, primary ? mix(barColor, hexOf(s.tokens.bg), bars) : text, primary ? mix(barColor, hexOf(s.tokens.accent), bars) : chip, barColor, low, spec.act, bars >= 1) + 1
     }
 
     // The arrows at the sides, on a wide screen.
