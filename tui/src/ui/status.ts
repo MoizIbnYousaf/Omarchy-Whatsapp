@@ -4,6 +4,8 @@ import { clip } from "../core/text.ts"
 import { fill, put, type Ctx } from "./ctx.ts"
 import { durationFor, move, tierOf } from "./look.ts"
 import { onAct } from "./pointer.ts"
+import { BOTTOM, roundsOn, TOP } from "./round.ts"
+import { roundedRow } from "./shapes.ts"
 import { BG, TONE } from "./tokens.ts"
 import { hit, type Hit } from "./touch.ts"
 
@@ -91,9 +93,10 @@ function measureToast(ctx: Ctx, rect: Rect) {
 /**
  * The toast: a glass capsule centred over `rect`'s row, its tone's glyph first, rising on a
  * spring and wrapping to at most two lines upward. A tap opens the notice whole in a sheet;
- * its × dismisses it. A pending key sequence shows the same way, with nothing to tap.
+ * its × dismisses it. A pending key sequence shows the same way, with nothing to tap. `foot` is
+ * what a second line's round corners lie on, where that differs from `on`.
  */
-function drawToast(ctx: Ctx, rect: Rect, on: number = BG.app) {
+function drawToast(ctx: Ctx, rect: Rect, on: number = BG.app, foot = on) {
   const { s, ui, g, client } = ctx
   const state = client.state
   const toast = ui.toast
@@ -137,7 +140,10 @@ function drawToast(ctx: Ctx, rect: Rect, on: number = BG.app) {
     }
     const line = { x, y, columns, rows: 1 }
     fill(ctx, line, body)
-    if (caps) {
+    if (caps && roundsOn(ctx)) {
+      const corners = (row === 0 ? TOP : 0) | (row === count - 1 ? BOTTOM : 0)
+      roundedRow(ctx, x, y, columns, corners, corners, BG.toast, corners === BOTTOM ? foot : on, line)
+    } else if (caps) {
       put(ctx, x, y, g.capLeft, s.cap(BG.toast, on), line)
       put(ctx, x + columns - 1, y, g.capRight, s.cap(BG.toast, on), line)
     }

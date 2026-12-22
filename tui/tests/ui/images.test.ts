@@ -9,6 +9,7 @@ import { applyGraphics, drawAvatar, imageBox, imageCarriesMeta, imageLabel, imag
 import { openSettings } from "../../src/ui/settings.ts"
 import { listHits } from "../../src/ui/touch.ts"
 import { LONG_PRESS } from "../../src/ui/pointer.ts"
+import { roundStats } from "../../src/ui/round.ts"
 import { prefsFrom } from "../../src/ui/state.ts"
 import { BG } from "../../src/ui/tokens.ts"
 import { describe, expect, test } from "../expect.ts"
@@ -33,13 +34,19 @@ async function designTeam(options: HarnessOptions = {}) {
   return h
 }
 
+/** Whether a cell is a picture's kitty placeholder, rather than a round corner's. */
+function isKittyPicture(h: Harness, x: number, y: number) {
+  const cell = h.app.cell(x, y)
+  return cell.text.startsWith(PLACEHOLDER) && !roundStats(h.ui).ids.has(parseInt(String(cell.fg).slice(1), 16))
+}
+
 /** Cells of the timeline drawn as picture: half blocks, or kitty placeholders. */
 function pictureCells(h: Harness, char = "▀") {
   const rect = h.ctx()!.layout.timeline!
   const cells: { x: number; y: number }[] = []
   for (let y = rect.y; y < rect.y + rect.rows; y++) {
     for (let x = rect.x; x < rect.x + rect.columns; x++) {
-      if (h.app.cell(x, y).text.startsWith(char)) cells.push({ x, y })
+      if (char === PLACEHOLDER ? isKittyPicture(h, x, y) : h.app.cell(x, y).text.startsWith(char)) cells.push({ x, y })
     }
   }
   return cells
@@ -284,7 +291,7 @@ describe("kitty", () => {
     for (let y = 0; y < screen.length; y++) {
       const inside = y >= layout.timeline!.y && y < layout.timeline!.y + layout.timeline!.rows
       if (inside) continue
-      for (let x = header.x + 8; x < header.x + header.columns; x++) expect(h.app.cell(x, y).text.startsWith(PLACEHOLDER)).toBe(false)
+      for (let x = header.x + 8; x < header.x + header.columns; x++) expect(isKittyPicture(h, x, y)).toBe(false)
     }
     h.app.frame.redraw()
     await settle(h, 1)
@@ -308,12 +315,13 @@ describe("kitty", () => {
     expect(imagesFarewell(again.ui)).toBe("")
   })
 
-  test("under a sheet the pictures are dark half blocks: no placeholder sits under a dialog", async () => {
+  test("under a sheet the pictures are dark half blocks: none of their placeholders sits under a dialog", async () => {
     const h = await designTeam({ graphics: true, env: { OMAWHATSAPP_IMAGES: "kitty" } })
     await h.press("ctrl+p")
     await settle(h, 1)
     expect(h.client.state.modal).toBe("commands")
-    expect(h.screen()).not.toContain(PLACEHOLDER)
+    const { columns, rows } = h.app.frame.rect
+    for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) expect(isKittyPicture(h, x, y)).toBe(false)
   })
 })
 

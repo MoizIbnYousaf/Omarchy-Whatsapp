@@ -11,9 +11,10 @@ import { findMarks, markMatches, type FindMarks } from "./find.ts"
 import type { Glyphs } from "./glyphs.ts"
 import { drawImageRows, imageBox, imageCarriesMeta, imageModeOf, veiledByModal, type ImageMode } from "./images.ts"
 import { bubbleMax, type Tier } from "./look.ts"
+import { BOTH, BOTTOM, BUBBLE, drawRound, drawRoundRgb, LEFT, RIGHT, roundsOn, TOP } from "./round.ts"
 import { BG, mentionSurface, selectedBubble, TONE } from "./tokens.ts"
 import { area as touchArea, hit, LONG, NOHOVER, NOPRESS } from "./touch.ts"
-import { capsule } from "./glass.ts"
+import { capsule, type CapsuleLook } from "./glass.ts"
 
 // The conversation as bubbles. Each message becomes a block of rows, laid out
 // once per width and kept by message id and a cheap revision; the whole list
@@ -665,9 +666,10 @@ export function drawTimelineOverlay(ctx: Ctx, timeline: Rect, header: Rect | nul
   if (overlay.above && timeline.columns > 20) {
     const label = `${g.up} ${overlay.above} unread`
     const width = widthOf(label) + 2
-    const y = header && ctx.layout.edge ? header.y + header.rows - 1 : timeline.y
+    const edge = !!header && ctx.layout.edge
+    const y = edge ? header.y + header.rows - 1 : timeline.y
     const x = centred(timeline, width)
-    capsule(ctx, x, y, label, { fill: BG.glass, tone: TONE.accent, flags: BOLD, on: BG.glass }, ctx.layout.screen)
+    capsule(ctx, x, y, label, floating(ctx, TONE.accent, BOLD, edge ? BOTTOM : BOTH), ctx.layout.screen)
     hit(touch, x, y, width, 1, "tl.jump", overlay.anchor)
   }
   if (overlay.away) {
@@ -676,11 +678,26 @@ export function drawTimelineOverlay(ctx: Ctx, timeline: Rect, header: Rect | nul
       ? wide ? `${g.down} Jump to latest${g.dot}${overlay.fresh} new` : `${g.down} ${overlay.fresh} new`
       : wide ? `${g.down} Jump to latest` : g.down
     const width = widthOf(label) + 2
-    const y = band && ctx.layout.edge ? band.y : timeline.y + timeline.rows - 1
+    const edge = !!band && ctx.layout.edge
+    const y = edge ? band.y : timeline.y + timeline.rows - 1
     const x = timeline.x + timeline.columns - width - 2
-    capsule(ctx, x, y, label, { fill: BG.glass, tone: overlay.fresh ? TONE.accent : TONE.fg, flags: overlay.fresh ? BOLD : 0, on: BG.glass }, ctx.layout.screen)
+    capsule(ctx, x, y, label, floating(ctx, overlay.fresh ? TONE.accent : TONE.fg, overlay.fresh ? BOLD : 0, edge ? TOP : BOTH), ctx.layout.screen)
     hit(touch, x - 1, y, width + 2, 1, "tl.jump", -1)
   }
+}
+
+const floatingLook: CapsuleLook = { fill: BG.glass, tone: TONE.fg, flags: 0, on: BG.glass, corners: BOTH }
+
+/**
+ * A capsule of glass over a glass band's edge. Where corners are images it is round on the
+ * timeline, but for the half that runs into the band.
+ */
+function floating(ctx: Ctx, tone: number, flags: number, corners: number) {
+  floatingLook.tone = tone
+  floatingLook.flags = flags
+  floatingLook.on = roundsOn(ctx) ? BG.app : BG.glass
+  floatingLook.corners = corners
+  return floatingLook
 }
 
 /** The unread divider's message, for `u` and the "↑ N unread" capsule: -1 when there is none. */
@@ -772,6 +789,7 @@ function drawBlock(ctx: Ctx, area: Rect, block: Block, y0: number, look: BlockLo
   const surface = look.cursor ? selectedBubble(base) : base
   const inset = block.out ? BG.insetOut : BG.insetIn
   const caps = s.gutters === "caps" && !ui.prefs.ascii
+  const round = roundsOn(ctx)
   // Cap, padding, the text, padding, cap.
   const width = block.inner + 4
   const gutter = block.avatar !== undefined ? 5 : 0
@@ -844,6 +862,16 @@ function drawBlock(ctx: Ctx, area: Rect, block: Block, y0: number, look: BlockLo
       }
       put(ctx, x, y, left, capStyle, area)
       put(ctx, end, y, right, capStyle, area)
+      if (round && (r === top || r === bottom)) {
+        // Images over the glyphs, their curve in the cap and the padding beside it. A single row
+        // is round at both ends, but for the tail's corner.
+        const above = r === top ? TOP : 0
+        const below = r === bottom ? BOTTOM : 0
+        const start = above | (look.tail && !block.out ? 0 : below)
+        const finish = above | (look.tail && block.out ? 0 : below)
+        if (start) drawRound(ctx, x, y, BUBBLE | LEFT | start, surface, BG.app, area)
+        if (finish) drawRound(ctx, end - 1, y, BUBBLE | RIGHT | finish, surface, BG.app, area)
+      }
     } else {
       put(ctx, x, y, g.gutter, s.style(BG.app, block.error ? TONE.danger : TONE.hairline), area)
     }
@@ -852,6 +880,12 @@ function drawBlock(ctx: Ctx, area: Rect, block: Block, y0: number, look: BlockLo
       put(ctx, x - gutter, y, " ", s.pill(block.avatar), area)
       put(ctx, x - gutter + 1, y, row.text ?? "", s.pill(block.avatar), area)
       put(ctx, x - gutter + 1 + widthOf(row.text ?? ""), y, " ", s.pill(block.avatar), area)
+      if (round) {
+        const color = s.rgbOf(s.pill(block.avatar))
+        const under = s.rgbOf(s.style(BG.app, TONE.fg))
+        drawRoundRgb(ctx, x - gutter, y, LEFT | BOTH, color, under, area)
+        drawRoundRgb(ctx, x - gutter + 1 + widthOf(row.text ?? ""), y, RIGHT | BOTH, color, under, area)
+      }
     }
     let segs = row.segs
     let under = surface

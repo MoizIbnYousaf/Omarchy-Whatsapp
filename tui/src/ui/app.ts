@@ -8,7 +8,7 @@ import { fill, restyle, type Ctx } from "./ctx.ts"
 import { drawDetails, scrollDetails } from "./details.ts"
 import { describeDialog, DIALOGS, drawDialog, openPalette } from "./dialogs.ts"
 import { glyphsFor } from "./glyphs.ts"
-import { flushImageDeletes } from "./images.ts"
+import { startImages } from "./images.ts"
 import { LIMIT } from "./editor.ts"
 import { glassBand } from "./glass.ts"
 import { drawSlash } from "./slash.ts"
@@ -67,7 +67,7 @@ export function createView(config: AppConfig) {
     const ctx: Ctx = { client, ui, frame, s: styles, g: glyphsFor(ui.prefs.glyphs, ui.prefs.ascii ? "none" : config.colors), layout, now: client.now(), redraw: redrawLater, quit: config.quit }
     // Find matches a few milliseconds a frame, asking for frames only while it has more to scan.
     if (ui.find.value && scanFind(ctx)) frame.animate()
-    flushImageDeletes(ctx)
+    startImages(ctx)
     return ctx
   }
 
@@ -212,7 +212,7 @@ export function createView(config: AppConfig) {
       toastRect.x = layout.timeline.x
       toastRect.y = layout.band.y - 1
       toastRect.columns = layout.timeline.columns
-      drawToast(ctx, toastRect)
+      drawToast(ctx, toastRect, BG.app, BG.glass)
     } else drawToast(ctx, layout.toast, layout.rail && layout.toast.x === layout.rail.x ? BG.rail : BG.app)
     if (!drawModal(ctx, mouse)) drawPointer(frame, mouse)
     drawMarks(ctx)

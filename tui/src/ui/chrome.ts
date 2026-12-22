@@ -3,7 +3,7 @@ import { BOLD, ITALIC } from "../core/format.ts"
 import { chatKey, type Chat } from "../core/model.ts"
 import { clip } from "../core/text.ts"
 import { terminalBindings } from "../core/shortcuts.ts"
-import { centred, fill, put, putRight, type Ctx } from "./ctx.ts"
+import { centred, ends, fill, put, putRight, type Ctx } from "./ctx.ts"
 import { cursorPosition, layoutRows, LIMIT, selection } from "./editor.ts"
 import { capsule, capsuleWidth, glassBand } from "./glass.ts"
 import { MOTION, onePane, pace, spaceOf } from "./look.ts"
@@ -79,8 +79,7 @@ function drawHeader(ctx: Ctx, rect: Rect, chat: Chat) {
     const field = { x: start, y: rect.y, columns: searchColumns, rows: 1 }
     fill(ctx, { x: start + 1, y: rect.y, columns: searchColumns - 2, rows: 1 }, s.style(BG.chip, TONE.dim))
     if (s.gutters === "caps" && !ui.prefs.ascii) {
-      put(ctx, start, rect.y, g.capLeft, s.cap(BG.chip, BG.glass), field)
-      put(ctx, start + searchColumns - 1, rect.y, g.capRight, s.cap(BG.chip, BG.glass), field)
+      ends(ctx, start, rect.y, searchColumns, BG.chip, BG.glass, field)
     } else if (ui.prefs.ascii) {
       put(ctx, start, rect.y, "[", s.style(BG.glass, TONE.dim), field)
       put(ctx, start + searchColumns - 1, rect.y, "]", s.style(BG.glass, TONE.dim), field)

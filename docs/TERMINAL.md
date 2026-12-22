@@ -80,10 +80,11 @@ Poll results use distinct filled and empty tracks even in monochrome.
   name in bold and, under it, who is typing or the account it belongs to;
   then `Search messages`, media `▤` and the chat menu `⋮`. The title opens
   the details.
-- **Timeline**: bubbles with rounded corners, square on the sender's side at
-  the end of a run; the sender's name inside group bubbles and their avatar
-  beside them from 80 columns; replies as a two-row inset; reactions as
-  capsules under the bubble; day capsules, a day that floats over the top
+- **Timeline**: bubbles with rounded corners (smooth curves where pictures
+  are [Kitty graphics](#images)), square on the sender's side at the end of a
+  run; the sender's name inside group bubbles and their avatar beside them
+  from 80 columns; replies as a two-row inset; reactions as capsules under the
+  bubble; day capsules, a day that floats over the top
   while scrolled, and the unread divider (`N unread messages`). Cards for
   polls (meters and `Vote`), documents (`Open`), locations, contacts,
   buttons (`Choose`), links, voice notes and albums; a failed send shows
@@ -247,7 +248,8 @@ on the terminal, unless `OMAWHATSAPP_IMAGES` names a mode:
 - **kitty**: Kitty graphics with Unicode placeholders, on kitty and Ghostty
   (`TERM=xterm-kitty` or `xterm-ghostty`) with true colour and outside tmux or
   screen. Each picture is sent to the terminal once and then placed by
-  ordinary cells, so it scrolls, clips and redraws like text.
+  ordinary cells, so it scrolls, clips and redraws like text. Round corners
+  are small pictures too, as below.
 - **blocks**: half-block cells, two dithered pixels to a cell, on every other
   true-colour terminal, including Rex and Alacritty. Rex stays here under
   `auto` until its clients are confirmed to show Kitty placeholders; set
@@ -257,9 +259,10 @@ on the terminal, unless `OMAWHATSAPP_IMAGES` names a mode:
 
 `omawhatsapp tui --graphics-check` prints the mode this terminal gets, says
 why, and draws a synthetic picture that way, so you can see whether it works.
-`OMAWHATSAPP_CELL=WxH` gives the cell's size in pixels (8x16 by default),
-which keeps pictures in shape. `OMAWHATSAPP_AVATARS=0`, or turning off
-avatars in the shared settings, keeps initials in the rail and header.
+`OMAWHATSAPP_CELL=WxH` gives the cell's size in pixels (8x16 by default), which
+keeps pictures in shape; round corners take the size the terminal reports, and
+this one where it reports none. `OMAWHATSAPP_AVATARS=0`, or turning off avatars
+in the shared settings, keeps initials in the rail and header.
 
 In a bubble a picture is 12 to 36 columns wide and up to 14 rows tall, and it
 never takes more than six tenths of the timeline. A sticker is 16 by 8. An
@@ -273,6 +276,16 @@ dark tile with ▶ and its length (or `GIF`) in a corner. The layout never
 moves when a picture arrives. Under a dialog, pictures show as a dark blur,
 never as Kitty placements under the sheet. The cursor never recolours a
 picture.
+
+In kitty mode the corners of bubbles, the ends of capsules, buttons and
+fields, the selected chat's row and the tiles behind initials are true curves
+instead of block characters. Each is a picture one or two cells wide, made by
+code in the shape's own colours, sent once for each shape and pair of colours
+and shared by every place that uses it. There are at most 320 of them, in
+about 8 MiB; past that, a new one draws as its block character until older
+ones make room. A hover or a dialog's veil gets pictures for its final colours
+only: while it fades, a corner keeps the nearer end. Text, layout and taps are
+the same in every mode.
 
 A tap on a picture or `o` on its message opens the **media viewer**: the picture as
 large as the screen allows, on a dark backdrop made from its own colours. The
@@ -290,15 +303,16 @@ Pixels come from the desktop's hardened media worker. The terminal asks the
 helper to build it (`prepare-inputs`, once, in the background), and pictures
 stay text cards until it is ready. Decoded pixels live in memory only, at most
 32 MiB for bubbles and avatars and 8 MiB more for the viewer, least recently
-drawn first out (and 8 MiB of decoded originals behind the viewer's, 16 MiB
-for the viewer in all). In kitty mode every picture sent is deleted from the
-terminal when pictures are turned off, before an account-link handoff and on
-quit. Settings → Media → Image previews turns pictures on and off for the
-run; where the terminal can't show them (no true colour, ASCII, `NO_COLOR`)
-the row says so instead. Contact pictures draw only where they read: in kitty
-mode, or a tile of at least 8×4 cells; smaller tiles keep the initials.
-The demo's pictures are made by code; it reads no files.
-See [media security](MEDIA-SECURITY.md#the-terminal-client) for the limits.
+drawn first out (and 8 MiB of decoded originals behind the viewer's, 16 MiB for
+the viewer in all). In kitty mode every picture sent, corners included, is
+deleted from the terminal when pictures are turned off, when the app locks,
+before an account-link handoff and on quit. Settings → Media → Image previews
+turns pictures on and off for the run; where the terminal can't show them (no
+true colour, ASCII, `NO_COLOR`) the row says so instead. Contact pictures draw
+only where they read: in kitty mode, or a tile of at least 8×4 cells; smaller
+tiles keep the initials. The demo's pictures are made by code; it reads no
+files. See [media security](MEDIA-SECURITY.md#the-terminal-client) for the
+limits.
 
 ## Keyboard and navigation
 

@@ -7,7 +7,8 @@ import { railStamp } from "../core/time.ts"
 import { centred, fill, put, putFit, putRight, type Ctx } from "./ctx.ts"
 import { capsule, capsuleWidth, field, segmented } from "./glass.ts"
 import { move, spaceOf } from "./look.ts"
-import { avatarTile, avatarTone, iconButton, isGroupChat } from "./shapes.ts"
+import { BOTTOM, roundsOn, TOP } from "./round.ts"
+import { avatarTile, avatarTone, iconButton, isGroupChat, roundedRow } from "./shapes.ts"
 import { TABS, type Tab } from "./state.ts"
 import { setView } from "./commands.ts"
 import { BG, TONE } from "./tokens.ts"
@@ -436,6 +437,11 @@ function drawEntry(ctx: Ctx, rect: Rect, chat: Chat, glideY: number, focusMark: 
     // and a cap left over would sit alone at the end of the preview.
     if (s.gutters === "caps" && !ui.prefs.ascii && space.inset >= 2) {
       const top = y === glideY
+      if (roundsOn(ctx)) {
+        const corner = top ? TOP : BOTTOM
+        roundedRow(ctx, capX, y, capColumns, corner, corner, BG.selected, BG.rail, clipRect)
+        continue
+      }
       put(ctx, capX, y, top ? g.capTopLeft : g.capBottomLeft, s.cap(BG.selected, BG.rail), clipRect)
       put(ctx, capX + capColumns - 1, y, top ? g.capTopRight : g.capBottomRight, s.cap(BG.selected, BG.rail), clipRect)
     } else {

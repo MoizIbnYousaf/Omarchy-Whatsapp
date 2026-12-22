@@ -3,6 +3,7 @@ import type { Client } from "../core/model.ts"
 import { LINK } from "../core/format.ts"
 import type { Glyphs } from "./glyphs.ts"
 import type { Layout } from "./layout.ts"
+import { BOTH, drawRound, isSide, LEFT, restyleRound, restyleSide, RIGHT, roundsOn } from "./round.ts"
 import type { Ui } from "./state.ts"
 import { BG, chipOver, TONE, type StyleSet } from "./tokens.ts"
 import type { Seg } from "./cards.ts"
@@ -53,6 +54,18 @@ export function put(ctx: Ctx, x: number, y: number, value: string, style: number
   return text(ctx.frame, x, y, drawable(ctx, value), style, clip)
 }
 
+/**
+ * The two ends of a one-row capsule `columns` wide, in `surface` on `on`: round where corners are
+ * images, half blocks elsewhere. `corners` keeps only the top or bottom ones round, for a capsule
+ * on a band's soft edge, which its other half runs into.
+ */
+export function ends(ctx: Ctx, x: number, y: number, columns: number, surface: number, on: number, clip: Rect, corners = BOTH) {
+  const { s, g } = ctx
+  const right = x + columns - 1
+  if (!drawRound(ctx, x, y, LEFT | corners, surface, on, clip)) put(ctx, x, y, g.capLeft, s.cap(surface, on), clip)
+  if (!drawRound(ctx, right, y, RIGHT | corners, surface, on, clip)) put(ctx, right, y, g.capRight, s.cap(surface, on), clip)
+}
+
 // Fitted text, by the text itself: a row that needs an ellipsis builds it once, not every frame.
 const fitted = new Map<string, { columns: number; ellipsis: string; out: string }>()
 
@@ -90,11 +103,13 @@ export function isPlaceholder(cells: Frame["cells"], at: number) {
 
 /**
  * Changes the style of every cell in a rect, keeping its text: a scrim, a shadow, a press. Image
- * placeholders and shader-packed cells keep theirs: their colours carry the picture.
+ * placeholders and shader-packed cells keep theirs: their colours carry the picture. Where corners
+ * are images they change with the cells beside them, as a bubble's half-block sides do.
  */
 export function restyle(ctx: Ctx, rect: Rect, change: (id: number, amount?: number) => number, amount = 1) {
   const cells = ctx.frame.cells
   const table = ctx.frame.styles.foregrounds.length
+  const round = roundsOn(ctx)
   const x0 = Math.max(0, rect.x)
   const y0 = Math.max(0, rect.y)
   const x1 = Math.min(cells.columns, rect.x + rect.columns)
@@ -103,8 +118,12 @@ export function restyle(ctx: Ctx, rect: Rect, change: (id: number, amount?: numb
     for (let x = x0; x < x1; x++) {
       const at = y * cells.columns + x
       const id = cells.styles[at]!
-      if (id >= table || isPlaceholder(cells, at)) continue
-      cells.styles[at] = change(id, amount)
+      if (id >= table) continue
+      if (isPlaceholder(cells, at)) {
+        if (round) restyleRound(ctx, at, change, amount)
+        continue
+      }
+      cells.styles[at] = round && isSide(cells.chars[at]!) ? restyleSide(ctx, id, change, amount) : change(id, amount)
     }
   }
 }
@@ -124,12 +143,20 @@ export function putRight(ctx: Ctx, right: number, y: number, value: string, styl
 /** Styled segments on one row over a surface; links become OSC 8 links. Returns the column after. */
 export function putSegs(ctx: Ctx, x: number, y: number, segs: readonly Seg[], surface: number, clip: Rect, extraFlags = 0) {
   let at = x
-  for (const seg of segs) {
+  const round = roundsOn(ctx)
+  for (let index = 0; index < segs.length; index++) {
+    const seg = segs[index]!
     if (!seg.text) continue
     const flags = seg.flags | extraFlags
     const on = seg.bg === undefined ? surface : seg.bg === BG.chip ? chipOver(surface) : seg.bg
     const style = seg.link ? ctx.s.link(on, flags & LINK ? TONE.info : seg.tone, flags & ~LINK, seg.link) : ctx.s.style(on, seg.tone, flags & ~LINK)
+    const start = at
     at = put(ctx, at, y, seg.text, style, clip)
+    if (round && seg.bg === BG.chip) {
+      // A chip's padding is its round ends, but where a find hit or a cut splits it.
+      if (seg.text.startsWith(" ") && segs[index - 1]?.bg === undefined) drawRound(ctx, start, y, LEFT | BOTH, on, surface, clip)
+      if (seg.text.endsWith(" ") && at - start > 1 && segs[index + 1]?.bg === undefined) drawRound(ctx, at - 1, y, RIGHT | BOTH, on, surface, clip)
+    }
     if (at >= clip.x + clip.columns) break
   }
   return at

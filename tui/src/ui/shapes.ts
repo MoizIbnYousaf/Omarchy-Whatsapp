@@ -3,6 +3,7 @@ import type { Chat } from "../core/model.ts"
 import { hash, initials } from "../core/text.ts"
 import { fill, put, type Ctx } from "./ctx.ts"
 import { drawAvatar } from "./images.ts"
+import { BOTTOM, drawRound, drawRoundRgb, LEFT, RIGHT, roundsOn, SHORT, SMALL, TOP } from "./round.ts"
 import { BG, TONE } from "./tokens.ts"
 import { hit, type Act } from "./touch.ts"
 
@@ -21,7 +22,8 @@ const isGroupChat = (chat: Chat) => chat.kind === "group" || chat.jid.endsWith("
  * A rect filled with `surface`, its corners rounded with quadrant blocks onto `on`: ▗ ▖ on the top
  * row, ▐ ▌ between, ▝ ▘ on the bottom row, and ▐ ▌ alone for a single row. `square` keeps the
  * bottom-left or bottom-right corner square, as a bubble's last in a run. The caps take the rect's
- * first and last columns; the fill is what's between them.
+ * first and last columns; the fill is what's between them. Where corners are images the fill takes
+ * those columns too, and its corners are truly round.
  */
 function roundedBlock(ctx: Ctx, rect: Rect, surface: number, on: number, clip: Rect, square: "" | "left" | "right" = "", edge = -1) {
   const { s, g, ui } = ctx
@@ -47,6 +49,14 @@ function roundedBlock(ctx: Ctx, rect: Rect, surface: number, on: number, clip: R
     return
   }
   const cap = s.cap(surface, on)
+  if (edge < 0 && roundsOn(ctx)) {
+    for (let y = rect.y; y <= last; y++) {
+      const top = y === rect.y ? TOP : 0
+      const bottom = y === last ? BOTTOM : 0
+      roundedRow(ctx, rect.x, y, rect.columns, top | (square === "left" ? 0 : bottom), top | (square === "right" ? 0 : bottom), surface, on, clip)
+    }
+    return
+  }
   for (let y = rect.y; y <= last; y++) {
     let left = g.capLeft
     let end = g.capRight
@@ -59,6 +69,21 @@ function roundedBlock(ctx: Ctx, rect: Rect, surface: number, on: number, clip: R
     }
     put(ctx, rect.x, y, left, edge >= 0 && y !== rect.y && y !== last ? s.cap(edge, on) : cap, clip)
     put(ctx, right, y, end, cap, clip)
+  }
+}
+
+/**
+ * One row of a block's first and last columns where corners are images: filled whole, with the
+ * `left` and `right` corners given (TOP, BOTTOM, both or none) round.
+ */
+function roundedRow(ctx: Ctx, x: number, y: number, columns: number, left: number, right: number, surface: number, on: number, clip: Rect) {
+  const style = ctx.s.style(surface, TONE.fg)
+  const last = x + columns - 1
+  if (!left || !drawRound(ctx, x, y, LEFT | left, surface, on, clip)) {
+    put(ctx, x, y, " ", style, clip)
+  }
+  if (!right || !drawRound(ctx, last, y, RIGHT | right, surface, on, clip)) {
+    put(ctx, last, y, " ", style, clip)
   }
 }
 
@@ -123,6 +148,28 @@ function avatarTile(ctx: Ctx, x: number, y: number, rows: number, chat: Chat, su
   if (tall === 2) {
     put(ctx, x, y + 1, group ? "▀▀▀▀" : "▝▀▀▘", edge, clip)
   }
+  roundTile(ctx, x, y, tall, tone, surface, group, clip)
+}
+
+/**
+ * Rounds an initials tile four columns wide and drawn already, where corners are images: a
+ * person's as round as its letters leave room for, a group's half as much.
+ */
+function roundTile(ctx: Ctx, x: number, y: number, rows: number, tone: number, surface: number, group: boolean, clip: Rect) {
+  if (!roundsOn(ctx)) {
+    return
+  }
+  const { s } = ctx
+  const color = s.rgbOf(s.pill(tone))
+  const under = s.rgbOf(s.style(surface, TONE.fg))
+  const size = group ? SMALL : 0
+  const first = rows >= 2 ? TOP : TOP | BOTTOM
+  drawRoundRgb(ctx, x, y, LEFT | first | size, color, under, clip)
+  drawRoundRgb(ctx, x + 3, y, RIGHT | first | size, color, under, clip)
+  if (rows >= 2) {
+    drawRoundRgb(ctx, x, y + 1, LEFT | BOTTOM | SHORT | size, color, under, clip)
+    drawRoundRgb(ctx, x + 3, y + 1, RIGHT | BOTTOM | SHORT | size, color, under, clip)
+  }
 }
 
 /**
@@ -141,4 +188,4 @@ function iconButton(ctx: Ctx, right: number, y: number, rows: number, icon: stri
 /** The row's surface under a rail entry's selection capsule: the selected fill, or the rail. */
 const selectedOn = (on: boolean) => (on ? BG.selected : BG.rail)
 
-export { avatarTile, avatarTone, clipFill, iconButton, isGroupChat, lettersFor, roundedBlock, selectedOn }
+export { avatarTile, avatarTone, clipFill, iconButton, isGroupChat, lettersFor, roundedBlock, roundedRow, selectedOn }

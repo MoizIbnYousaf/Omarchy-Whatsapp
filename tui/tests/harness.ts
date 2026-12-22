@@ -4,7 +4,7 @@
 import { createTestApp } from "tui"
 import { DemoBackend, type DemoOptions } from "../src/core/demo.ts"
 import { Client, type Backend } from "../src/core/model.ts"
-import { fallback } from "../src/core/theme.ts"
+import { fallback, type Palette } from "../src/core/theme.ts"
 import { createView } from "../src/ui/app.ts"
 import type { Ctx } from "../src/ui/ctx.ts"
 import { installImages } from "../src/ui/images.ts"
@@ -66,6 +66,8 @@ export interface HarnessOptions extends DemoOptions {
   start?: boolean
   /** Draws images as a terminal with the kitty graphics protocol would get them. */
   graphics?: boolean
+  /** The palette now: other colours are a theme change. The built-in one by default. */
+  palette?: () => Palette
   /** A Client that is not the demo's: the app lock and the uncertain-send file apply. Default true. */
   demo?: boolean
 }
@@ -79,7 +81,8 @@ export async function harness(options: HarnessOptions = {}): Promise<Harness> {
   const ui = createUi(prefsFrom(env), timers)
   const quits: number[] = []
   const colors = options.colors ?? "truecolor"
-  const view = createView({ client, ui, colors, palette: () => fallback, quit: () => quits.push(Date.now()) })
+  const palette = options.palette ?? (() => fallback)
+  const view = createView({ client, ui, colors, palette, paletteStamp: () => JSON.stringify(palette()), quit: () => quits.push(Date.now()) })
   const app = createTestApp({ view: view.view, keys: view.keys, columns: options.columns ?? 120, rows: options.rows ?? 36, mouse: true, ...(options.graphics !== undefined ? { graphics: options.graphics } : {}) })
   installImages(ui, client, env, colors)
   view.attach(() => app.frame.redraw())

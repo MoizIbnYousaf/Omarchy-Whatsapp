@@ -8,6 +8,7 @@ import { centred, fill, put, putRight, type Ctx } from "./ctx.ts"
 import { openFind } from "./dialogs.ts"
 import type { DetailsMode } from "./layout.ts"
 import { onAct } from "./pointer.ts"
+import { DISC, DISC_COLUMNS, DISC_ROWS, drawRoundRgb } from "./round.ts"
 import { avatarTile, avatarTone, isGroupChat, roundedBlock } from "./shapes.ts"
 import type { Glyphs } from "./glyphs.ts"
 import { drawAvatar } from "./images.ts"
@@ -334,6 +335,14 @@ function heroAvatar(ctx: Ctx, x: number, y: number, chat: Chat, surface: number,
   }
   const tone = avatarTone(ctx, chat)
   const pill = s.pill(tone)
+  const letters = lettersOf(chat)
+  const lettersX = x + Math.floor((HERO_COLUMNS - widthOf(letters)) / 2)
+  const lettersY = y + Math.floor(HERO_ROWS / 2)
+  // Where corners are images it is a circle, as the picture is.
+  if (drawRoundRgb(ctx, x, y, DISC, s.rgbOf(pill), s.rgbOf(s.style(surface, TONE.fg)), clipRect)) {
+    put(ctx, lettersX, lettersY, letters, pill, clipRect)
+    return
+  }
   const edge = s.style(surface, tone)
   const caps = !ui.prefs.ascii && s.gutters === "caps"
   const last = HERO_ROWS - 1
@@ -348,12 +357,11 @@ function heroAvatar(ctx: Ctx, x: number, y: number, chat: Chat, surface: number,
     }
     for (let column = 0; column < HERO_COLUMNS; column++) put(ctx, x + column, at, " ", pill, clipRect)
   }
-  const letters = lettersOf(chat)
-  put(ctx, x + Math.floor((HERO_COLUMNS - widthOf(letters)) / 2), y + Math.floor(HERO_ROWS / 2), letters, pill, clipRect)
+  put(ctx, lettersX, lettersY, letters, pill, clipRect)
 }
 
-const HERO_COLUMNS = 12
-const HERO_ROWS = 5
+const HERO_COLUMNS = DISC_COLUMNS
+const HERO_ROWS = DISC_ROWS
 const heroLetters = new WeakMap<Chat, string>()
 
 function lettersOf(chat: Chat) {

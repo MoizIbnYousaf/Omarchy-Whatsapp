@@ -1,7 +1,8 @@
 import { clusterAt, clusterEnd, clusterWidth, createTransition, widthOf, type Rect, type Spring } from "tui"
 import { BOLD } from "../core/format.ts"
-import { fill, put, restyle, type Ctx } from "./ctx.ts"
+import { ends, fill, isPlaceholder, put, restyle, type Ctx } from "./ctx.ts"
 import { durationFor, move, MOTION, onePane, quantize, spaceOf, tierOf } from "./look.ts"
+import { BOTH, drawRound, drawRoundRgb, frostRound, LEFT, RIGHT, roundsOn } from "./round.ts"
 import { BG, chipOver, TONE } from "./tokens.ts"
 import { area, beginModal, hit, NOHOVER, NOPRESS, type Act } from "./touch.ts"
 
@@ -43,6 +44,8 @@ interface CapsuleLook {
   tone: number
   flags?: number
   on: number
+  /** Where its ends are round (see `ends`): the half of them a band's soft edge doesn't hide. */
+  corners?: number
 }
 
 /** One button of a row: its words, what a tap does, and whether it is the primary or a destructive one. */
@@ -457,6 +460,9 @@ function frostSheet(ctx: Ctx) {
   const cut = (sum: number) => Math.min(255, Math.round(sum / count / 16) * 16)
   const tint = (cut(red) << 16) | (cut(green) << 8) | cut(blue)
   const glowRows = Math.min(3, frosted.rows)
+  const round = roundsOn(ctx)
+  const settled = shown.reveal > 0.995
+  const sheet = s.rgbOf(s.style(BG.sheet, TONE.fg))
   for (let row = 0; row < frosted.rows; row++) {
     const y = frosted.y + row
     if (y < 0 || y >= cells.rows) {
@@ -471,6 +477,13 @@ function frostSheet(ctx: Ctx) {
       const at = y * cells.columns + x
       const id = cells.styles[at]!
       if (id >= table) {
+        continue
+      }
+      if (round && isPlaceholder(cells, at)) {
+        // While the sheet moves its tint does too: its corners take it once it has settled.
+        if (settled) {
+          frostRound(ctx, at, sheet, tint, glow)
+        }
         continue
       }
       cells.styles[at] = s.frost(id, tint, glow)
@@ -528,9 +541,11 @@ function capsule(ctx: Ctx, x: number, y: number, label: string, look: CapsuleLoo
     return put(ctx, at, y, " ", inside, clip)
   }
   const cap = s.cap(fill, look.on)
+  const corners = look.corners ?? BOTH
   let at = put(ctx, x, y, g.capLeft, cap, clip)
+  drawRound(ctx, x, y, LEFT | corners, fill, look.on, clip)
   at = put(ctx, at, y, label, inside, clip)
-  return put(ctx, at, y, g.capRight, cap, clip)
+  return drawRound(ctx, at, y, RIGHT | corners, fill, look.on, clip) ? at + 1 : put(ctx, at, y, g.capRight, cap, clip)
 }
 
 /** Columns a row of buttons takes, with its key suffixes when `keys`. */
@@ -626,11 +641,14 @@ function segmented(ctx: Ctx, rect: Rect, items: readonly { label: string; count?
     }
   }
   const pillX = Math.round(glide.update(ctx.frame))
+  const beneath = trackBeneath(ctx, rect.x, y)
   fill(ctx, clip, s.style(BG.track, TONE.fg))
   const activeItem = items[active]
   if (activeItem) {
     const x0 = Math.max(clip.x, pillX)
     fill(ctx, set(pillRect, x0, y, Math.min(clip.x + clip.columns, pillX + itemWidth(activeItem) + 2) - x0, 1), s.style(BG.chipOn, TONE.fg))
+    drawRound(ctx, pillX, y, LEFT | BOTH, BG.chipOn, BG.track, clip)
+    drawRound(ctx, pillX + itemWidth(activeItem) + 1, y, RIGHT | BOTH, BG.chipOn, BG.track, clip)
   }
   let x = origin
   for (let index = 0; index < items.length; index++) {
@@ -663,6 +681,27 @@ function segmented(ctx: Ctx, rect: Rect, items: readonly { label: string; count?
       hit(ui.touch, rect.x + rect.columns - 1, rect.y, 1, rect.rows, act, Math.min(items.length - 1, active + 1))
     }
   }
+  if (beneath >= 0) {
+    // The track's own round ends, but for a cut one; the active pill's where it lies against one.
+    const track = s.rgbOf(s.style(BG.track, TONE.fg))
+    const pill = s.rgbOf(s.style(BG.chipOn, TONE.fg))
+    const last = rect.x + rect.columns - 1
+    if (!overflow || scroll <= 0) {
+      drawRoundRgb(ctx, rect.x, y, LEFT | BOTH, activeItem && pillX === rect.x ? pill : track, beneath, rect)
+    }
+    if (!overflow || scroll + room >= width) {
+      drawRoundRgb(ctx, last, y, RIGHT | BOTH, activeItem && pillX + itemWidth(activeItem) + 1 === last ? pill : track, beneath, rect)
+    }
+  }
+}
+
+/** The colour a segmented control's track is about to cover at (x, y), for its round ends; -1 where it has none. */
+function trackBeneath(ctx: Ctx, x: number, y: number) {
+  const cells = ctx.frame.cells
+  if (!roundsOn(ctx) || x < 0 || y < 0 || x >= cells.columns || y >= cells.rows) {
+    return -1
+  }
+  return ctx.s.rgbOf(cells.styles[y * cells.columns + x]!)
 }
 
 function itemWidth(item: { label: string; count?: number }) {
@@ -696,8 +735,7 @@ function field(ctx: Ctx, rect: Rect, value: string, cursor: number, placeholder:
   const inside = s.style(surface, TONE.fg)
   fill(ctx, row, inside)
   if (caps) {
-    put(ctx, rect.x, y, g.capLeft, s.cap(surface, under), row)
-    put(ctx, rect.x + rect.columns - 1, y, g.capRight, s.cap(surface, under), row)
+    ends(ctx, rect.x, y, rect.columns, surface, under, row)
   } else if (ui.prefs.ascii || s.gutters === "line") {
     put(ctx, rect.x, y, "[", s.style(under, TONE.dim), row)
     put(ctx, rect.x + rect.columns - 1, y, "]", s.style(under, TONE.dim), row)
