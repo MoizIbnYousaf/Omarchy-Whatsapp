@@ -64,7 +64,7 @@ export function createView(config: AppConfig) {
     }
     // tui's own components (ScrollArea, Listbox) draw in the Omarchy tokens too.
     frame.theme = styles.theme(BG.app)
-    const ctx: Ctx = { client, ui, frame, s: styles, g: glyphsFor(ui.prefs.glyphs, ui.prefs.ascii ? "none" : config.colors), layout, now: client.now(), redraw: redrawLater, quit: config.quit }
+    const ctx: Ctx = { client, ui, frame, s: styles, g: glyphsFor(ui.prefs.glyphs), layout, now: client.now(), redraw: redrawLater, quit: config.quit }
     // Find matches a few milliseconds a frame, asking for frames only while it has more to scan.
     if (ui.find.value && scanFind(ctx)) frame.animate()
     startImages(ctx)

@@ -189,8 +189,9 @@ export function contentLines(message: Message, glyphs: Glyphs, width: number, al
         segs: [
           seg(option.mine ? glyphs.pollOn : glyphs.pollOff, option.mine ? TONE.accent : TONE.tertiary),
           seg(" " + fit(option.text, nameWidth) + " ", TONE.fg, option.mine ? BOLD : 0),
+          // A heavy line over a light one: each option's bar stays apart from the row above it, and
+          // the filled part shows without colour.
           seg(glyphs.meterOn.repeat(filled), TONE.accent),
-          // The unfilled track stays distinguishable without relying on colour.
           seg(glyphs.meterOff.repeat(barWidth - filled), TONE.faint),
           seg(` ${String(Math.round(share * 100)).padStart(3)}%`, option.mine ? TONE.fg : TONE.tertiary, option.mine ? BOLD : 0),
         ],

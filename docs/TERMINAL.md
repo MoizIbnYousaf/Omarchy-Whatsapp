@@ -65,7 +65,8 @@ self-check above.
 The home screen shows shortcuts beside actions when they fit. In the chat
 list, a **+N** opens the accounts menu when N accounts are hidden. The active
 account stays visible. Clearing a search keeps the account and chat view.
-Poll results use distinct filled and empty tracks even in monochrome.
+A poll result is a thin bar, a heavy line over a light one (`#` over `.` in
+ASCII), so filled and empty stay apart even in monochrome.
 
 - **Chat list (rail)**: `Chats` with the new chat `✎`, settings `⛭` and hide
   `«` buttons, a `DEMO` capsule on synthetic data and a dot for the link
