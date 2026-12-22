@@ -1,5 +1,5 @@
-// Round corners in kitty mode: small images at a bubble's corners, a capsule's ends and an
-// initials tile's, in the shape's own colours. Checked as the bytes a kitty terminal would get and
+// Round corners in kitty mode: small images at a bubble's corners, a capsule's ends and behind
+// initials, in the shape's own colours. Checked as the bytes a kitty terminal would get and
 // the cells that place them. Synthetic demo only.
 import { fallback } from "../../src/core/theme.ts"
 import { imagesFarewell, toggleImages } from "../../src/ui/images.ts"
@@ -133,7 +133,7 @@ describe("round corners", () => {
     expect(cornerAt(group, last.x - 2, last.y - 1)).toBeGreaterThan(0)
   })
 
-  test("capsules, fields, the selected chat and initials end round", async () => {
+  test("capsules, fields, the selected chat and a sender's initials end round", async () => {
     const h = await open("alt+1")
     // How far before the words the end is: the padding, and the field's glyph. RP is a sender's
     // chip beside a bubble.
@@ -141,13 +141,39 @@ describe("round corners", () => {
       const at = h.app.find(label)!
       expect(cornerAt(h, at.x - before, at.y)).toBeGreaterThan(0)
     }
-    // The selected chat's row, its corners in the rail's margin, and the group's tile inside it.
+    // The selected chat's row, its corners in the rail's margin.
     const y = h.app.screen().findIndex((_, row) => row > 2 && h.app.cell(7, row).text === "O" && h.app.cell(8, row).text === "m")
     const rail = h.ctx()!.layout.rail!
-    for (const x of [1, rail.x + rail.columns - 2, 2, 5]) {
+    for (const x of [1, rail.x + rail.columns - 2]) {
       expect(cornerAt(h, x, y)).toBeGreaterThan(0)
       expect(cornerAt(h, x, y + 1)).toBeGreaterThan(0)
       expect(cornerAt(h, x, y)).not.toBe(cornerAt(h, x, y + 1))
+    }
+  })
+
+  test("a chat with no picture is a circle behind its initials, a person's and a group's alike", async () => {
+    const h = await open("alt+1", { env: { OMAWHATSAPP_AVATARS: "0" } })
+    const images = sentImages(h.app.graphics())
+    const rail = h.ctx()!.layout.rail!
+    const tiles = ["OL", "SR", "DT"].map((letters) => {
+      const y = h.app.screen().findIndex((_, row) => row > 2 && h.app.cell(3, row).text === letters[0] && h.app.cell(4, row).text === letters[1])
+      expect(y).toBeGreaterThan(0)
+      return { x: 2, y }
+    })
+    // And the open chat's, in the header.
+    tiles.push({ x: rail.x + rail.columns + 2, y: 0 })
+    for (const { x, y } of tiles) {
+      const id = cornerAt(h, x, y)
+      const image = images.get(id)!
+      // One image of 4 by 2 cells, all of them but the two the letters are in.
+      expect([image.width, image.height]).toEqual([64, 64])
+      for (const [column, row] of [[3, 0], [0, 1], [1, 1], [2, 1], [3, 1]] as const) expect(cornerAt(h, x + column, y + row)).toBe(id)
+      const fill = String(h.app.cell(x + 1, y).bg)
+      const under = String(h.app.cell(x, y).bg)
+      expect(String(h.app.cell(x + 2, y).bg)).toBe(fill)
+      // As wide as the tile, round at its foot, and at the top as wide as the letters' cells.
+      for (const [px, py] of [[0, 0], [63, 0], [0, 63], [63, 63], [31, 63], [13, 0], [50, 0]] as const) expect(pixel(image, px, py)).toBe(under)
+      for (const [px, py] of [[17, 0], [46, 0], [1, 28], [62, 28], [31, 57]] as const) expect(pixel(image, px, py)).toBe(fill)
     }
   })
 

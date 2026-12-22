@@ -3,7 +3,7 @@ import type { Chat } from "../core/model.ts"
 import { hash, initials } from "../core/text.ts"
 import { fill, put, type Ctx } from "./ctx.ts"
 import { drawAvatar } from "./images.ts"
-import { BOTTOM, drawRound, drawRoundRgb, LEFT, RIGHT, roundsOn, SHORT, SMALL, TOP } from "./round.ts"
+import { BOTH, BOTTOM, drawRound, drawRoundRgb, FACE, LEFT, RIGHT, roundsOn, TOP } from "./round.ts"
 import { BG, TONE } from "./tokens.ts"
 import { hit, type Act } from "./touch.ts"
 
@@ -113,7 +113,8 @@ function lettersFor(chat: Chat) {
 /**
  * A chat's avatar: its picture where one draws, else its initials on its identity colour. Two
  * rows tall it is a tile, the initials on top and a half-block row under them, rounded for a
- * person and square for a group; one row tall it is a chip. Four columns either way.
+ * person and square for a group; one row tall it is a chip. Where corners are images both are
+ * round: see `roundTile`. Four columns either way.
  */
 const tileRect: Rect = { x: 0, y: 0, columns: 4, rows: 1 }
 
@@ -148,27 +149,25 @@ function avatarTile(ctx: Ctx, x: number, y: number, rows: number, chat: Chat, su
   if (tall === 2) {
     put(ctx, x, y + 1, group ? "▀▀▀▀" : "▝▀▀▘", edge, clip)
   }
-  roundTile(ctx, x, y, tall, tone, surface, group, clip)
+  roundTile(ctx, x, y, tall, letters, tone, surface, clip)
 }
 
 /**
- * Rounds an initials tile four columns wide and drawn already, where corners are images: a
- * person's as round as its letters leave room for, a group's half as much.
+ * Rounds an initials tile four columns wide and drawn already, where corners are images: a circle
+ * where it is two rows tall, as a contact's picture is, and a pill where it is one.
  */
-function roundTile(ctx: Ctx, x: number, y: number, rows: number, tone: number, surface: number, group: boolean, clip: Rect) {
+function roundTile(ctx: Ctx, x: number, y: number, rows: number, letters: string, tone: number, surface: number, clip: Rect) {
   if (!roundsOn(ctx)) {
     return
   }
   const { s } = ctx
   const color = s.rgbOf(s.pill(tone))
   const under = s.rgbOf(s.style(surface, TONE.fg))
-  const size = group ? SMALL : 0
-  const first = rows >= 2 ? TOP : TOP | BOTTOM
-  drawRoundRgb(ctx, x, y, LEFT | first | size, color, under, clip)
-  drawRoundRgb(ctx, x + 3, y, RIGHT | first | size, color, under, clip)
-  if (rows >= 2) {
-    drawRoundRgb(ctx, x, y + 1, LEFT | BOTTOM | SHORT | size, color, under, clip)
-    drawRoundRgb(ctx, x + 3, y + 1, RIGHT | BOTTOM | SHORT | size, color, under, clip)
+  if (rows < 2) {
+    drawRoundRgb(ctx, x, y, LEFT | BOTH, color, under, clip)
+    drawRoundRgb(ctx, x + 3, y, RIGHT | BOTH, color, under, clip)
+  } else if (drawRoundRgb(ctx, x, y, FACE, color, under, clip)) {
+    put(ctx, x + 1, y, letters, s.pill(tone), clip)
   }
 }
 
