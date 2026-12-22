@@ -245,15 +245,14 @@ real chat's videos and GIFs never reach the image worker and show as a `▶`
 tile; only the demo draws a synthetic video poster. How pictures draw depends
 on the terminal, unless `OMAWHATSAPP_IMAGES` names a mode:
 
-- **kitty**: Kitty graphics with Unicode placeholders, on kitty and Ghostty
-  (`TERM=xterm-kitty` or `xterm-ghostty`) with true colour and outside tmux or
-  screen. Each picture is sent to the terminal once and then placed by
-  ordinary cells, so it scrolls, clips and redraws like text. Round corners
-  are small pictures too, as below.
+- **kitty**: Kitty graphics with Unicode placeholders, on kitty, Ghostty and
+  Rex (`TERM=xterm-kitty`, `xterm-ghostty` or `xterm-rex`) with true colour
+  and outside tmux or screen. Each picture is sent to the terminal once and
+  then placed by ordinary cells, so it scrolls, clips and redraws like text.
+  Round corners are small pictures too, as below.
 - **blocks**: half-block cells, two dithered pixels to a cell, on every other
-  true-colour terminal, including Rex and Alacritty. Rex stays here under
-  `auto` until its clients are confirmed to show Kitty placeholders; set
-  `OMAWHATSAPP_IMAGES=kitty` to try them.
+  true-colour terminal, such as Alacritty. Where a terminal gets **kitty** and
+  its pictures don't show, set `OMAWHATSAPP_IMAGES=blocks`.
 - **off**: the text cards, as before. Used for 256 and 16 colours, `NO_COLOR`,
   ASCII mode, and `OMAWHATSAPP_IMAGES=off` or `OMAWHATSAPP_PREVIEWS=0`.
 

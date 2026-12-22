@@ -156,8 +156,7 @@ function imageMode(env: Record<string, string | undefined>, colors: ColorDepth, 
   if (!truecolor) {
     return "off"
   }
-  // Rex draws half blocks until a person has confirmed its clients show kitty placeholders.
-  const kitty = env.TERM === "xterm-kitty" || env.TERM === "xterm-ghostty"
+  const kitty = env.TERM === "xterm-kitty" || env.TERM === "xterm-ghostty" || env.TERM === "xterm-rex"
   return kitty && !multiplexed ? "kitty" : "blocks"
 }
 

@@ -78,9 +78,12 @@ describe("image mode", () => {
   test("auto: kitty where the terminal is sure to show it, half blocks on other true-colour terminals", () => {
     expect(imageMode({ TERM: "xterm-kitty" }, "truecolor", prefs())).toBe("kitty")
     expect(imageMode({ TERM: "xterm-ghostty" }, "truecolor", prefs())).toBe("kitty")
+    expect(imageMode({ TERM: "xterm-rex" }, "truecolor", prefs())).toBe("kitty")
+    expect(imageMode({ TERM: "xterm-rex", TMUX: "/tmp/tmux-1/default,1,0" }, "truecolor", prefs())).toBe("blocks")
+    expect(imageMode({ TERM: "xterm-rex" }, "truecolor", prefs({ OMAWHATSAPP_IMAGES: "blocks" }))).toBe("blocks")
     expect(imageMode({ TERM: "xterm-kitty", TMUX: "/tmp/tmux-1/default,1,0" }, "truecolor", prefs())).toBe("blocks")
     expect(imageMode({ TERM: "screen-256color" }, "truecolor", prefs())).toBe("blocks")
-    // Rex and Alacritty stay in half blocks until a person confirms placeholders there.
+    // Only TERM says so: a Rex session under another TERM, and Alacritty, get half blocks.
     expect(imageMode({ TERM: "xterm-256color", REX_SESSION: "session:1" }, "truecolor", prefs())).toBe("blocks")
     expect(imageMode({ TERM: "alacritty" }, "truecolor", prefs())).toBe("blocks")
   })
