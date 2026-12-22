@@ -187,6 +187,22 @@ retain their stricter 256-byte/64-character validation. Failed attachment/text
 reads are reported rather than retried through Qt. Clipboard contents and built
 native modules are never stored in the source repository.
 
+## Touchpad contact
+
+Touchpad momentum (Settings → Chats, off by default) uses only the scroll
+events the app's own windows receive. Stopping a coast by resting two fingers
+on the touchpad is a separate opt-in: the helper below starts only while
+momentum is on, and does nothing until `~/.config/omarchy/touchpad-momentum.json`
+contains `{"contact_stop": true}`. When it is on, `bin/omawhatsapp_touchpad_contact.py`
+reads the devices udev marks as touchpads and not as keyboards. It opens them read-only,
+never grabs or injects input, keeps only whether two or more fingers are down,
+and prints one word to the shell when they land. It stores and sends nothing.
+When it is off the helper exits at once without opening any device.
+
+Reading `/dev/input` usually needs membership of the `input` group. That
+applies to every program you run, not only this one, and covers keyboards too;
+the app never changes it.
+
 ## App lock
 
 Settings → Reading → App lock is a privacy screen. With it on, the full app

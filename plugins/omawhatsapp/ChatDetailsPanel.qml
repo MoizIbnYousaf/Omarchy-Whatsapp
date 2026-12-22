@@ -240,6 +240,7 @@ Rectangle {
 
   Flickable {
     id: scroller
+    KineticScroll { flickable: scroller }
     anchors.top: header.bottom
     anchors.left: parent.left
     anchors.right: parent.right

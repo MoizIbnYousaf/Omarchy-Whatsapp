@@ -144,6 +144,7 @@ Popup {
     }
     GridView {
       id: stickerGrid
+      KineticScroll { flickable: stickerGrid }
       objectName: "stickerGrid"
       visible: root.tab === "stickers"
       anchors.top: tabs.bottom
@@ -256,6 +257,7 @@ Popup {
     }
     GridView {
       id: grid
+      KineticScroll { flickable: grid }
       objectName: "emojiGrid"
       visible: root.tab === "emoji"
       anchors.top: sectionTabs.bottom

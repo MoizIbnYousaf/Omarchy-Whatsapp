@@ -413,6 +413,7 @@ Popup {
 
       ListView {
         id: peopleList
+        KineticScroll { flickable: peopleList }
         objectName: "newChatPeople"
         anchors.top: peopleHeading.visible ? peopleHeading.bottom : peopleHeading.top
         anchors.topMargin: Style.space(4)

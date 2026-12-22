@@ -3422,6 +3422,7 @@ Item {
 
           ListView {
             id: chatList
+            KineticScroll { flickable: chatList }
             width: parent.width
             // What the rail leaves below the controls above it, summed from
             // the sidebar rather than read from the column, which has no size
@@ -4168,6 +4169,7 @@ Item {
 
         ListView {
           id: messageList
+          KineticScroll { flickable: messageList }
           objectName: "messageList"
           anchors.top: conversationHeader.bottom
           anchors.bottom: composerBar.top
@@ -4542,6 +4544,7 @@ Item {
 
           ListView {
             id: mentionList
+            KineticScroll { flickable: mentionList }
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
@@ -5094,6 +5097,7 @@ Item {
 
             Flickable {
               id: composerFlickable
+              KineticScroll { flickable: composerFlickable }
               objectName: "composerFlickable"
               anchors.fill: parent
               anchors.leftMargin: Style.space(12)
@@ -6000,6 +6004,7 @@ Item {
 
           ListView {
             id: forwardList
+            KineticScroll { flickable: forwardList }
             objectName: "forwardList"
             anchors.top: forwardNumberRow.visible ? forwardNumberRow.bottom : forwardHeaderColumn.bottom
             anchors.topMargin: Style.space(4)

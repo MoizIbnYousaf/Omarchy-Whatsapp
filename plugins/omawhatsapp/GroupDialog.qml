@@ -240,6 +240,7 @@ Popup {
 
       ListView {
         id: peopleList
+        KineticScroll { flickable: peopleList }
         objectName: "groupPeople"
         anchors.top: chosenLine.bottom
         anchors.topMargin: Style.space(6)
