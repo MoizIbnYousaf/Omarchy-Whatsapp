@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Transcribe button on voice and audio messages, using the local Voxtype.
+
 ## 0.22.6 — Terminal runtime update
 
 - Updated vercel-labs/tui to 0.5.0 and the optional scriptc compiler and

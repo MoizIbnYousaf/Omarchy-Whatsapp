@@ -204,6 +204,7 @@ restarts, while the helper is already new: the app compares the helper's
 | `~/.local/state/wacli` | linked-device store owned by wacli |
 | `~/.local/state/omawhatsapp` | helper lock/disposable app state |
 | `~/.local/state/omawhatsapp/voice-drafts` | private reviewed voice drafts |
+| `~/.local/state/omawhatsapp/transcripts.json` | the last 1000 voice transcripts the user asked for |
 
 ## Verification
 

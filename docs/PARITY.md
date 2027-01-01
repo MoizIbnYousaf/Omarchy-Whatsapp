@@ -100,6 +100,7 @@ button must remain reachable at every supported size.
 | Uploaded GIF/WebP/sticker | image GIF/WebP | done |
 | Video | video media | done |
 | Audio / voice note | audio media | done |
+| Voice message transcript | optional local Voxtype and FFmpeg | done |
 | Documents | document media | done |
 | Location | `message_locations` | building |
 | Poll | `polls`, `poll_votes` | planned |

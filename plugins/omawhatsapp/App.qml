@@ -4343,6 +4343,11 @@ Item {
               }
               onDownloadMediaRequested: if (root.service)
                 root.service.downloadMedia(root.currentChatRef(), modelData, "app")
+              transcribeEnabled: !root.demoMode && !!root.service
+              transcription: root.service && root.service.transcriptions
+                ? root.service.transcriptionFor(root.currentChatRef(), modelData.id) : null
+              onTranscribeRequested: if (!root.demoMode && root.service)
+                root.service.transcribe(root.currentChatRef(), modelData)
               onReplyRequested: root.startReply(modelData)
               onReactionRequested: function(emoji) {
                 if (!root.demoMode && root.service)

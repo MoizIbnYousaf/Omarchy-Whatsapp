@@ -90,6 +90,9 @@ them keeps the chat list warm in the resident service.
   and starred marks.
 - Voice notes play inline; the player keeps playing when new messages arrive
   and moves on to the next voice note when one ends.
+- **Transcribe** under a voice or audio message turns it into text with
+  [Voxtype](https://voxtype.io), on this computer. The text stays with the
+  message and can be selected to copy it.
 - Media is downloaded when it arrives, or only when you open it (Settings →
   Media). A missing video downloads into its inline player with one click.
 - **Native gallery**: photos, GIFs and videos full window, with zoom, previous

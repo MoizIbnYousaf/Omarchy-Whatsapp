@@ -37,6 +37,15 @@ Item {
   signal selectedRequested()
   signal openMediaRequested(string path)
   signal downloadMediaRequested()
+  // A voice message as text: the service's running state, or the text the
+  // helper kept from an earlier run.
+  property bool transcribeEnabled: false
+  property var transcription: null
+  signal transcribeRequested()
+  readonly property bool audioMessage: !!message && !pending && !revoked && MediaModel.isAudio(message)
+  readonly property bool transcribing: !!transcription && transcription.state === "working"
+  readonly property string transcriptText: !audioMessage ? ""
+    : String((transcription && transcription.text) || message.transcript || "")
   signal replyRequested()
   signal reactionRequested(string emoji)
   signal editRequested()
@@ -457,6 +466,59 @@ Item {
         }
         onOpenRequested: function(path) { root.openMediaRequested(path) }
         onDownloadRequested: root.downloadMediaRequested()
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        objectName: "transcribeButton"
+        visible: root.transcribeEnabled && root.audioMessage && root.transcriptText === ""
+        width: Math.min(implicitWidth, parent.width)
+        text: root.transcribing ? "󰦨  Transcribing…"
+          : root.transcription && root.transcription.state === "failed"
+            ? "󰦨  " + String(root.transcription.error || "Transcription failed.") + " Try again"
+            : "󰦨  Transcribe"
+        color: root.transcribing ? root.dim : root.accent
+        wrapMode: Text.Wrap
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.caption
+        HoverHandler {
+          enabled: !root.transcribing
+          cursorShape: Qt.PointingHandCursor
+        }
+        TapHandler {
+          enabled: !root.transcribing
+          onTapped: root.transcribeRequested()
+        }
+      }
+
+      SafeTextEdit {
+        id: transcriptBody
+        objectName: "messageTranscript"
+        visible: root.transcriptText !== ""
+        width: parent.width
+        height: contentHeight
+        text: root.transcriptText
+        color: root.foreground
+        wrapMode: Text.Wrap
+        textFormat: TextEdit.PlainText
+        readOnly: true
+        selectByMouse: true
+        persistentSelection: true
+        selectionColor: root.accent
+        selectedTextColor: root.background
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.bodySmall
+        onSelectedTextChanged: if (selectedText !== "") transcriptCopyDelay.restart()
+
+        Timer {
+          id: transcriptCopyDelay
+          interval: 140
+          repeat: false
+          onTriggered: {
+            var value = String(transcriptBody.selectedText || "").replace(/[\u2028\u2029]/g, "\n")
+            if (value !== "") root.copyRequested(value)
+          }
+        }
       }
 
       SafeTextEdit {
