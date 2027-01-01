@@ -1174,6 +1174,39 @@ Item {
     if (started) mediaDownloadId = id
     return started
   }
+  // Voice messages as text, made on this computer. Entries are keyed by chat
+  // and message: { state: "working" | "done" | "failed", text, error }.
+  property var transcriptions: ({})
+  property var transcribeQueue: []
+  function transcriptionFor(chatRef, id) {
+    return transcriptions[String(chatRef && chatRef.key || "") + "\n" + String(id || "")] || null
+  }
+  function setTranscription(key, value) {
+    var next = Object.assign({}, transcriptions)
+    next[key] = value
+    transcriptions = next
+  }
+  function transcribe(chatRef, item) {
+    if (!item || !item.id || !chatRef || !chatRef.jid) return false
+    var ref = AccountModel.chatRef(chatRef.account, chatRef.jid)
+    var key = ref.key + "\n" + String(item.id)
+    if (transcriptions[key] && transcriptions[key].state === "working") return false
+    setTranscription(key, { state: "working", text: "", error: "" })
+    transcribeQueue = transcribeQueue.concat([{ key: key, account: ref.account,
+      jid: ref.jid, id: String(item.id) }])
+    runNextTranscription()
+    return true
+  }
+  // One at a time: each run loads the speech model.
+  function runNextTranscription() {
+    if (transcribeProcess.running || transcribeQueue.length === 0) return
+    var next = transcribeQueue[0]
+    transcribeQueue = transcribeQueue.slice(1)
+    transcribeProcess.key = next.key
+    transcribeProcess.payload = JSON.stringify({ account: next.account, jid: next.jid, id: next.id })
+    transcribeProcess.stdinEnabled = true
+    transcribeProcess.running = true
+  }
   function saveMedia(chatRef, item, destination, owner) {
     if (!item || !item.id || String(destination || "") === "") return false
     // The save dialog already asked before replacing a file.
@@ -2429,6 +2462,27 @@ Item {
         .filter(function(item) { return !known[String(item.id || "")] })
       root.olderMessages = root.olderMessages.concat(page)
       root.hasOlderMessages = payload.has_more === true && page.length > 0
+    }
+  }
+
+  Process {
+    id: transcribeProcess
+    objectName: "transcribeProcess"
+    property string key: ""
+    property string payload: ""
+    command: [root.helper, "transcribe"]
+    stdinEnabled: true
+    stdout: StdioCollector { id: transcribeOutput }
+    stderr: StdioCollector { id: transcribeError }
+    onStarted: { write(payload + "\n"); payload = ""; stdinEnabled = false }
+    onExited: function(exitCode) {
+      var result = root.parseJson(transcribeOutput.text)
+      if (exitCode === 0 && result && result.ok === true)
+        root.setTranscription(key, { state: "done", text: String(result.text || ""), error: "" })
+      else
+        root.setTranscription(key, { state: "failed", text: "", error: (result && result.error)
+          || root.helperErrorText(transcribeError.text, "That voice message could not be transcribed.") })
+      Qt.callLater(root.runNextTranscription)
     }
   }
 

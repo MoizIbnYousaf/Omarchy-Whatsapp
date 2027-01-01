@@ -236,6 +236,15 @@ the `omawhatsapp` helper command, the MCP server or the agent skill, and
 delete `app-lock.json`. Lock your computer when you step
 away; use disk encryption for data at rest.
 
+## Voice transcripts
+
+Transcription runs only when you ask for it. FFmpeg converts the audio into a
+private temporary file, which is deleted afterwards, and `voxtype transcribe`
+reads it with the engine set in Voxtype; if you chose a cloud engine there, the
+audio goes to that provider. The last 1000 transcripts are kept in
+`~/.local/state/omawhatsapp/transcripts.json` (mode `0600`). Delete that file
+to forget them.
+
 ## Media previews
 
 Original image decoders run only in bounded child processes. The shell receives raw pixels. The terminal client uses the same worker and keeps what it decodes in memory only; with Kitty graphics it sends the terminal raw pixels, never the original file or its path, and deletes them from the terminal when pictures are turned off, before an account-link handoff and on quit. Videos are never decoded in the terminal. Its demo draws pictures made by code and reads no media. Audio/video previews are regenerated without original metadata in a bounded worker and retained in anonymous memory, never a permanent decoded cache. Oversized or invalid previews fail closed. Originals remain unchanged. See [media security](MEDIA-SECURITY.md) for limits and scope.

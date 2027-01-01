@@ -1945,6 +1945,11 @@ Panel {
                 }
                 onDownloadMediaRequested: if (!root.demoMode && root.service)
                   root.service.downloadMedia(root.currentChatRef(), modelData, "dropdown")
+                transcribeEnabled: !root.demoMode && !!root.service
+                transcription: root.service && root.service.transcriptions
+                  ? root.service.transcriptionFor(root.currentChatRef(), modelData.id) : null
+                onTranscribeRequested: if (!root.demoMode && root.service)
+                  root.service.transcribe(root.currentChatRef(), modelData)
                 onReplyRequested: {
                   root.replyTarget = modelData
                   root.focusComposer()

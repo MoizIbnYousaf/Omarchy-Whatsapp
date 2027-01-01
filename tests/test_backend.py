@@ -2349,6 +2349,47 @@ class BackendTests(unittest.TestCase):
         with self.assertRaisesRegex(backend_module.OmaWhatsAppError, "WebP"):
             self.backend.send_sticker("team@g.us", self.preview.as_uri())
 
+    def test_transcribe_reads_voxtype_text_and_keeps_it(self) -> None:
+        source = self.root / "note.ogg"
+        source.write_bytes(b"OggS")
+        calls: list[list[str]] = []
+
+        def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+            calls.append(command)
+            if command[0] == "/bin/ffmpeg":
+                Path(command[-1]).write_bytes(b"RIFF")
+                return subprocess.CompletedProcess(command, 0, "", "")
+            return subprocess.CompletedProcess(
+                command, 0, "Loading audio file: x\nProcessing 10 samples (1s)...\n\nHello there.\n", "")
+
+        row = {"media_type": "audio"}
+        with mock.patch.object(self.backend, "_media_row", return_value=row), \
+             mock.patch.object(self.backend, "download_media",
+                               return_value={"local_path": str(source)}), \
+             mock.patch.object(backend_module.shutil, "which", side_effect=lambda name: f"/bin/{name}"), \
+             mock.patch.object(backend_module, "run_bounded", side_effect=run):
+            first = self.backend.transcribe("team@g.us", "t1")
+            again = self.backend.transcribe("team@g.us", "t1")
+        self.assertEqual(first["text"], "Hello there.")
+        self.assertEqual(again["text"], "Hello there.")
+        self.assertEqual(len(calls), 2, "the second answer comes from the kept transcript")
+        self.assertFalse(Path(calls[0][-1]).exists())
+        state = self.backend.state_dir / backend_module.TRANSCRIPTS_FILE
+        self.assertEqual(state.stat().st_mode & 0o777, 0o600)
+
+    def test_transcribe_rejects_other_media_and_silence(self) -> None:
+        with mock.patch.object(self.backend, "_media_row", return_value={"media_type": "image"}), \
+             self.assertRaisesRegex(backend_module.OmaWhatsAppError, "Only voice"):
+            self.backend.transcribe("team@g.us", "t1")
+
+        def silent(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+            if command[0] == "ffmpeg":
+                Path(command[-1]).write_bytes(b"RIFF")
+            return subprocess.CompletedProcess(command, 0, "Processing 10 samples (1s)...\n\n\n", "")
+        with mock.patch.object(backend_module, "run_bounded", side_effect=silent), \
+             self.assertRaisesRegex(backend_module.OmaWhatsAppError, "No speech"):
+            self.backend._transcribe_file(self.root / "note.ogg", "voxtype", "ffmpeg")
+
     def test_voice_drafts_are_private_and_require_ogg_opus(self) -> None:
         created = self.backend.voice_draft("create")
         draft = Path(created["path"])

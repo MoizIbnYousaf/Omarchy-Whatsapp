@@ -122,6 +122,7 @@ The other bounded message commands accept these objects:
 | `delete` | `jid`, `id`, `for_me` |
 | `forward` | `jid`, `id`, `to_jid` |
 | `media` | `jid`, `id` |
+| `transcribe` | `jid`, `id` of an audio message; returns `text`, made with the user's Voxtype |
 | `sticker` | `jid`, `path`, optional `reply_id` |
 | `voice` | `jid`, private OmaWhatsApp voice-draft `path`, optional `reply_id` |
 | `poll` | `jid`, `question`, `options`, `multi` |

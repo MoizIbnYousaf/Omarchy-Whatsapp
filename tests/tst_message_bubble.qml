@@ -5,6 +5,10 @@ import "../plugins/omawhatsapp" as Oma
 TestCase {
   id: testCase
   name: "MessageBubble"
+  width: 480
+  height: 320
+  visible: true
+  when: windowShown
 
   Component {
     id: bubbleComponent
@@ -50,6 +54,30 @@ TestCase {
       dimmer: "#777777"
       fontFamily: "monospace"
     }
+  }
+
+  Component { id: transcribeSpy; SignalSpy { signalName: "transcribeRequested" } }
+
+  function test_audioOffersTranscriptionThenShowsTheText() {
+    var bubble = createTemporaryObject(videoBubbleComponent, testCase, {
+      width: 420, transcribeEnabled: true,
+      message: { id: "voice", text: "", sender: "Demo", timestamp: 1787540100, from_me: false,
+        media_type: "audio", mime_type: "audio/ogg", local_path: "", reactions: [] }
+    })
+    var button = findChild(bubble, "transcribeButton")
+    var body = findChild(bubble, "messageTranscript")
+    verify(button.visible)
+    verify(!body.visible)
+    var spy = createTemporaryObject(transcribeSpy, testCase, { target: bubble })
+    mouseClick(button)
+    compare(spy.count, 1)
+    bubble.transcription = { state: "working", text: "", error: "" }
+    mouseClick(button)
+    compare(spy.count, 1)
+    bubble.transcription = { state: "done", text: "Hello there.", error: "" }
+    verify(!button.visible)
+    compare(body.text, "Hello there.")
+    verify(body.visible)
   }
 
   function allTexts(item, found) {

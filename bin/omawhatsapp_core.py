@@ -697,6 +697,11 @@ MAX_CLIPBOARD_TEXT = MAX_MESSAGE * 4
 MAX_PREFERENCES = 1024 * 1024
 MAX_SENT_MEDIA_STATE = 2 * 1024 * 1024
 MAX_SENT_REPLY_STATE = 2 * 1024 * 1024
+TRANSCRIPTS_FILE = "transcripts.json"
+MAX_TRANSCRIPTS = 1000
+MAX_TRANSCRIPTS_STATE = 4 * 1024 * 1024
+MAX_TRANSCRIPT = 32 * 1024
+MAX_TRANSCRIBE_SECONDS = 30 * 60
 # 3: adds automatic marking as read; this integration preserves opt-in reading.
 PREFERENCES_VERSION = 4
 MAX_NOTIFY_BURST = 5
@@ -2492,6 +2497,79 @@ class Backend:
         except (OmaWhatsAppError, OSError, TypeError, ValueError):
             return False
         return True
+
+    def _transcripts(self) -> dict[str, dict[str, Any]]:
+        value = self._read_state_json(TRANSCRIPTS_FILE, MAX_TRANSCRIPTS_STATE, {})
+        if not isinstance(value, dict):
+            return {}
+        return {key: item for key, item in value.items()
+                if isinstance(item, dict) and isinstance(item.get("text"), str)}
+
+    def _remember_transcript(self, key: str, text: str) -> None:
+        with self._state_lock("transcripts.lock"):
+            saved = self._transcripts()
+            saved.pop(key, None)
+            saved[key] = {"text": text}
+            # Oldest first, as written: drop from the front to stay bounded.
+            while len(saved) > MAX_TRANSCRIPTS or len(json.dumps(
+                    saved, ensure_ascii=False).encode("utf-8")) > MAX_TRANSCRIPTS_STATE:
+                saved.pop(next(iter(saved)))
+            self._write_state_json(TRANSCRIPTS_FILE, saved, MAX_TRANSCRIPTS_STATE)
+
+    def transcribe(self, jid: str, message_id: str) -> dict[str, Any]:
+        """Turn one audio message into text with the local Voxtype model."""
+        chat = self._chat(jid)
+        target = message_id.strip()
+        if not target or len(target) > 256:
+            raise OmaWhatsAppError("That voice message is missing its message ID.")
+        row = self._media_row(chat, target)
+        if str(row["media_type"]) != "audio":
+            raise OmaWhatsAppError("Only voice and audio messages can be transcribed.")
+        key = self._sent_hint_key(chat["jid"], target)
+        text = str(self._transcripts().get(key, {}).get("text") or "")
+        if not text:
+            voxtype, ffmpeg = shutil.which("voxtype"), shutil.which("ffmpeg")
+            if not voxtype or not ffmpeg:
+                raise OmaWhatsAppError("Install Voxtype and FFmpeg to transcribe voice messages.")
+            source = Path(self.download_media(jid, target)["local_path"]).resolve()
+            text = self._transcribe_file(source, voxtype, ffmpeg)
+            try:
+                self._remember_transcript(key, text)
+            except (OmaWhatsAppError, OSError):
+                pass  # The text is still shown; it is only not kept.
+        return {"ok": True, "kind": "transcript", "id": target, "text": text}
+
+    @staticmethod
+    def _transcribe_file(source: Path, voxtype: str, ffmpeg: str) -> str:
+        try:
+            with tempfile.TemporaryDirectory(prefix="omawhatsapp-stt-") as folder:
+                wav = Path(folder) / "voice.wav"
+                # Received files are untrusted: audio containers only, and
+                # nothing but the file itself may be opened.
+                decoded = run_bounded([
+                    ffmpeg, "-nostdin", "-v", "error",
+                    "-protocol_whitelist", "file",
+                    "-format_whitelist", "ogg,mp3,mov,aac,wav,flac,matroska,amr",
+                    "-i", f"file:{source}", "-map", "0:a:0", "-vn",
+                    "-t", str(MAX_TRANSCRIBE_SECONDS),
+                    "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", str(wav),
+                ], timeout=60, stdout_limit=16 * 1024)
+                if decoded.returncode != 0 or not wav.is_file():
+                    raise OmaWhatsAppError("That audio could not be decoded.")
+                result = run_bounded([voxtype, "--quiet", "transcribe", str(wav)],
+                                     timeout=600, stdout_limit=256 * 1024)
+        except subprocess.TimeoutExpired as exc:
+            raise OmaWhatsAppError("The transcription took too long.") from exc
+        except (OSError, ProcessOutputLimitExceeded) as exc:
+            raise OmaWhatsAppError("The transcription could not be completed.") from exc
+        if result.returncode != 0:
+            raise OmaWhatsAppError("Voxtype could not transcribe that audio. Check: voxtype doctor")
+        # Voxtype prints what it loads first, then the text after this line.
+        spoken = re.split(r"(?m)^Processing \d+ samples.*$", result.stdout, maxsplit=1)[-1]
+        text = spoken.strip()[:MAX_TRANSCRIPT]
+        if not text:
+            raise OmaWhatsAppError("No speech was found in that audio.")
+        return text
 
     def _sent_reply_hints(self) -> dict[str, dict[str, Any]]:
         value = self._read_state_json("sent-replies.json", MAX_SENT_REPLY_STATE, {})
@@ -5363,6 +5441,7 @@ class Backend:
         except sqlite3.Error as exc:
             raise OmaWhatsAppError("The local WhatsApp index could not be read.") from exc
         values = []
+        transcripts = self._transcripts()
         gone_media = self._media_gone()
         for row in rows:
             message_id = str(row["msg_id"])
@@ -5430,6 +5509,10 @@ class Backend:
             status = delivery.get((str(row["stored_chat_jid"]), message_id), "")
             if status:
                 values[-1]["status"] = status
+            if media_type == "audio":
+                transcript = transcripts.get(self._sent_hint_key(chat["jid"], message_id))
+                if transcript:
+                    values[-1]["transcript"] = transcript["text"]
             if not media_type:
                 cards = contact_cards(text)
                 if cards:
@@ -8447,6 +8530,7 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("media-mode")
     commands.add_parser("about")
     commands.add_parser("save-media")
+    commands.add_parser("transcribe")
     commands.add_parser("notify-open")
     commands.add_parser("prepare-link")
     commands.add_parser("consume-handoff")
@@ -8652,6 +8736,9 @@ def main() -> int:
         if args.command == "media":
             return emit(backend.download_media(str(payload.get("jid") or ""),
                                                str(payload.get("id") or "")))
+        if args.command == "transcribe":
+            return emit(backend.transcribe(str(payload.get("jid") or ""),
+                                           str(payload.get("id") or "")))
         if args.command == "react":
             return emit(backend.react(str(payload.get("jid") or ""),
                                       str(payload.get("id") or ""),
